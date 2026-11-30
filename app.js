@@ -15,15 +15,22 @@
     { id: "outros", label: "Outros", ico: "📦", color: "#93A39A" },
   ];
   const catById = (id) => CATS.find((c) => c.id === id) || CATS[CATS.length - 1];
+  const MOTOS = {
+    crosser: { nome: "Crosser 150", preco: 14000, fipe: "Crosser 150 2019 ≈ R$ 13.944 a R$ 14.420 na FIPE" },
+    bros: { nome: "Bros 160", preco: 16000, fipe: "Bros 160 2019 ≈ R$ 15.934 na FIPE" },
+    outra: { nome: "moto", preco: null, fipe: "Digite o preço que encontrou no anúncio" },
+  };
+  const nomeMoto = () => (MOTOS[state.sim.modelo] || MOTOS.outra).nome;
 
   const DEFAULTS = {
     settings: {
       salario: 1411, notebook: 375, notebookTotal: 12, notebookAntes: 0,
       matricula: 722, matriculaMeses: [6],
-      motoMes: 400, meta: 3000, inicial: 0,
+      motoMes: 400, meta: 4500, inicial: 0,
       diaSalario: 5, diaNotebook: 10, diaMatricula: 10,
     },
-    sim: { preco: 11800, entrada: null, juros: 2.5, prazo: 48, gasolina: 80, ipva: 240, seguro: 0, manutencao: 50 },
+    sim: { modelo: "crosser", preco: 14000, entrada: null, juros: 2.5, prazo: 48, gasolina: 80, ipva: 240, seguro: 0, manutencao: 50 },
+    prefs: { som: true },
     real: {},
     gastos: [],
     rendas: [],
@@ -56,7 +63,13 @@
       : [...DEFAULTS.settings.matriculaMeses];
 
     const sim = { ...DEFAULTS.sim };
-    for (const k of Object.keys(sim)) if (k !== "entrada") sim[k] = Math.max(0, num(d.sim && d.sim[k], sim[k]));
+    for (const k of Object.keys(sim)) if (k !== "entrada" && k !== "modelo") sim[k] = Math.max(0, num(d.sim && d.sim[k], sim[k]));
+    sim.modelo = d.sim && MOTOS[d.sim.modelo] ? d.sim.modelo : DEFAULTS.sim.modelo;
+    // Versão anterior: meta de R$ 3.000 e Factor 150 -> agora Crosser/Bros com meta de R$ 4.500
+    if (!(Number(d.v) >= 2)) {
+      if (ds.meta == null || num(ds.meta) === 3000) s.meta = 4500;
+      if (!d.sim || num(d.sim.preco) === 11800) { sim.preco = 14000; sim.modelo = "crosser"; }
+    }
     sim.entrada = d.sim && d.sim.entrada != null && d.sim.entrada !== "" ? Math.max(0, num(d.sim.entrada)) : null;
     sim.prazo = Math.min(72, Math.max(1, Math.round(sim.prazo)));
 
@@ -82,7 +95,8 @@
       ? d.fixos.filter((f) => f && Number.isFinite(Number(f.valor)))
         .map((f) => ({ id: txt(f.id || uid(), 40), desc: txt(f.desc, 40), valor: Math.max(0, Number(f.valor)), cat: catById(f.cat).id }))
       : clone(DEFAULTS.fixos);
-    return { settings: s, sim, real, gastos, rendas, fixos };
+    const prefs = { som: !(d.prefs && d.prefs.som === false) };
+    return { v: 2, settings: s, sim, prefs, real, gastos, rendas, fixos };
   }
   let state = load();
   function save() {
@@ -218,7 +232,7 @@
     return `<svg class="ring" viewBox="0 0 128 128" role="img" aria-label="${Math.round(p * 100)}% da meta">
       <circle class="ring-track" cx="64" cy="64" r="${r}" fill="none" stroke-width="12"/>
       <circle class="ring-bar" cx="64" cy="64" r="${r}" fill="none" stroke-width="12"
-        stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c * (1 - p)).toFixed(1)}" transform="rotate(-90 64 64)"/>
+        stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(ultimoAnel ?? c).toFixed(1)}" data-off="${(c * (1 - p)).toFixed(1)}" transform="rotate(-90 64 64)"/>
       <text class="ring-text" x="64" y="66" text-anchor="middle">${Math.round(p * 100)}%</text>
       <text class="ring-sub" x="64" y="84" text-anchor="middle">da meta</text>
     </svg>`;
@@ -293,7 +307,7 @@
       <text x="70" y="68" text-anchor="middle" style="font:500 11px var(--font-body);fill:#93A39A">total</text>
       <text x="70" y="88" text-anchor="middle" style="font:600 15px var(--font-mono);fill:#EEF3EF">${brl0(total)}</text></svg>`;
   }
-  const bar = (pct, cls = "") => `<div class="meter ${cls}"><span style="width:${Math.min(100, Math.max(0, pct * 100)).toFixed(1)}%"></span></div>`;
+  const bar = (pct, cls = "") => `<div class="meter ${cls}"><span style="width:0%" data-w="${Math.min(100, Math.max(0, pct * 100)).toFixed(1)}"></span></div>`;
 
   /* ---------- Lembretes ---------- */
   function lembretesHoje(plan) {
@@ -357,7 +371,7 @@
     const proximos = [];
     for (const i of s.matriculaMeses) if (i >= now) proximos.push({ i, t: "Matrícula da faculdade", d: plan[i].doSalario ? "Sai do salário" : "Paga com a reserva", v: s.matricula });
     if (nb.prox != null) proximos.push({ i: nb.prox, t: `Parcela ${nb.proxNumero}/${nb.total} do notebook`, d: !isPreYear() && nb.prox < now ? "Em atraso" : plural(nb.total - nb.pagas, "parcela restante", "parcelas restantes"), v: s.notebook });
-    if (idxMeta >= 0 && idxMeta < 12) proximos.push({ i: idxMeta, t: "Entrada da moto pronta", d: `Meta de ${brl(s.meta)}`, v: null });
+    if (idxMeta >= 0 && idxMeta < 12) proximos.push({ i: idxMeta, t: `Entrada da ${nomeMoto()} pronta`, d: `Meta de ${brl(s.meta)}`, v: null });
     proximos.sort((a, b) => a.i - b.i);
 
     const semPct = sem.limite ? sem.gasto / sem.limite : 0;
@@ -369,11 +383,13 @@
         <div class="reminder ${l.tipo}"><span class="r-ico">${l.tipo === "atraso" ? "⚠️" : "🔔"}</span><span class="r-txt">${esc(l.txt)}</span>
           ${l.acao === "nb" ? `<button class="btn btn-sm" type="button" data-nb-pay="${l.i}">Paguei</button>` : l.acao === "moto" ? `<button class="btn btn-sm" type="button" data-moto-ok="${l.i}">Guardei</button>` : ""}</div>`).join("")}</section>` : ""}
 
+      ${incentivoCard({ guardado, faltam, idxMeta, sem, nb, adiantou })}
+
       <div class="grid dash">
         <section class="card hero" aria-labelledby="h-moto">
           <div>
-            <div class="label" id="h-moto">Entrada da moto</div>
-            <div class="big mono">${brl(guardado)}</div>
+            <div class="label" id="h-moto">Entrada da ${esc(nomeMoto())}</div>
+            <div class="big mono" data-count="${guardado}">${brl(guardado)}</div>
             <div class="of">de ${brl(s.meta)} · faltam <b>${brl(faltam)}</b></div>
             <div class="hero-meta">
               <span class="pill ${faltam === 0 ? "ok" : ""}">🎯 Previsão: ${esc(nomeMeta(idxMeta))}</span>
@@ -385,7 +401,7 @@
 
         <section class="card week" aria-labelledby="h-sem">
           <div class="card-head"><h2 id="h-sem">Limite da semana</h2><small>${fmtDia(sem.startD)} a ${fmtDia(sem.endD)}</small></div>
-          <div class="week-num"><span class="mono ${sem.resta < 0 ? "neg" : ""}">${brl(Math.abs(sem.resta))}</span>
+          <div class="week-num"><span class="mono ${sem.resta < 0 ? "neg" : ""}" data-count="${Math.abs(sem.resta)}">${brl(Math.abs(sem.resta))}</span>
             <span class="muted">${sem.resta < 0 ? "acima do limite" : "ainda pode gastar"}</span></div>
           ${bar(semPct, semPct > 1 ? "over" : semPct > 0.8 ? "warn" : "")}
           <div class="week-foot muted"><span>Gasto: <b class="mono">${brl(sem.gasto)}</b></span><span>Limite: <b class="mono">${brl0(sem.limite)}</b></span></div>
@@ -393,13 +409,13 @@
 
         <div class="grid kpis span-2">
           <section class="card kpi"><div class="k-label"><span class="dot" style="background:#93A39A"></span>Sobra em ${MES_CURTO[now]}</div>
-            <div class="k-value">${brl(r.m.sobra + r.rendaLivre)}</div><div class="k-foot">${r.rendaLivre ? `inclui ${brl(r.rendaLivre)} de freela` : "Depois das contas e de guardar"}</div></section>
+            <div class="k-value" data-count="${r.m.sobra + r.rendaLivre}">${brl(r.m.sobra + r.rendaLivre)}</div><div class="k-foot">${r.rendaLivre ? `inclui ${brl(r.rendaLivre)} de freela` : "Depois das contas e de guardar"}</div></section>
           <section class="card kpi"><div class="k-label"><span class="dot" style="background:#FF8F6B"></span>Gasto em ${MES_CURTO[now]}</div>
-            <div class="k-value">${brl(r.gastoTotal)}</div><div class="k-foot">${r.fixos ? `${brl(r.fixos)} fixos + ${brl(r.variaveis)} do dia a dia` : plural(gastosDoMes(now).length, "lançamento", "lançamentos")}</div></section>
+            <div class="k-value" data-count="${r.gastoTotal}">${brl(r.gastoTotal)}</div><div class="k-foot">${r.fixos ? `${brl(r.fixos)} fixos + ${brl(r.variaveis)} do dia a dia` : plural(gastosDoMes(now).length, "lançamento", "lançamentos")}</div></section>
           <section class="card kpi"><div class="k-label"><span class="dot" style="background:${r.disponivel < 0 ? "#FF6B6B" : "#C6F36B"}"></span>Ainda disponível</div>
-            <div class="k-value ${r.disponivel < 0 ? "neg" : ""}">${brl(r.disponivel)}</div><div class="k-foot">${r.disponivel < 0 ? "Passou do planejado" : "Para gastar até o fim do mês"}</div></section>
+            <div class="k-value ${r.disponivel < 0 ? "neg" : ""}" data-count="${r.disponivel}">${brl(r.disponivel)}</div><div class="k-foot">${r.disponivel < 0 ? "Passou do planejado" : "Para gastar até o fim do mês"}</div></section>
           <section class="card kpi"><div class="k-label"><span class="dot" style="background:#5ECBB9"></span>Reserva da faculdade</div>
-            <div class="k-value">${brl(r.m.saldoReserva)}</div><div class="k-foot">Previsto em ${MES_CURTO[now]}</div></section>
+            <div class="k-value" data-count="${r.m.saldoReserva}">${brl(r.m.saldoReserva)}</div><div class="k-foot">Previsto em ${MES_CURTO[now]}</div></section>
         </div>
 
         ${ultimosCard()}
@@ -408,7 +424,7 @@
 
         <section class="card freela" aria-labelledby="h-freela">
           <div class="card-head"><h2 id="h-freela">💼 Renda extra</h2><small>em ${ANO}</small></div>
-          <div class="week-num"><span class="mono">${brl(soma(anoRendas))}</span><span class="muted">${plural(anoRendas.length, "entrada", "entradas")}</span></div>
+          <div class="week-num"><span class="mono" data-count="${soma(anoRendas)}">${brl(soma(anoRendas))}</span><span class="muted">${plural(anoRendas.length, "entrada", "entradas")}</span></div>
           <p class="hint">${adiantou ? `Os freelas que foram para a moto adiantaram a meta em <b>${plural(adiantou, "mês", "meses")}</b>.`
             : `Cada ${brl(s.motoMes)} de freela que vai para a moto adianta a meta em cerca de 1 mês.`}</p>
           <button class="btn btn-sm" type="button" data-add-renda>+ Lançar renda extra</button>
@@ -448,12 +464,12 @@
     view.querySelectorAll("[data-nb-pay]").forEach((b) => b.addEventListener("click", () => {
       const i = Number(b.dataset.nbPay);
       setReal(i, { nb: true }); save(); renderPainel();
-      const st = nbStatus(state.settings);
-      toast(st.quitado ? "Notebook quitado! 🎉" : `Parcela ${nbNumero(state.settings, i)}/${st.total} paga`);
+      celebrarParcela(i);
     }));
     view.querySelectorAll("[data-moto-ok]").forEach((b) => b.addEventListener("click", () => {
       const i = Number(b.dataset.motoOk);
-      setReal(i, { moto: plan[i].moto }); save(); renderPainel(); toast(`Boa! ${brl(plan[i].moto)} guardados`);
+      const antes = totalGuardado();
+      setReal(i, { moto: plan[i].moto }); save(); renderPainel(); celebrarGuardado(antes, plan[i].moto);
     }));
     view.querySelector("[data-add-renda]").addEventListener("click", () => openDialog("renda"));
     view.querySelectorAll("[data-add]").forEach((b) => b.addEventListener("click", () => openDialog(b.dataset.add)));
@@ -609,7 +625,7 @@
     view.querySelectorAll("[data-del]").forEach((b) => b.addEventListener("click", () => {
       const g = state.gastos.find((x) => x.id === b.dataset.del);
       if (!g || !confirm(`Apagar "${g.desc}" (${brl(g.valor)})?`)) return;
-      state.gastos = state.gastos.filter((x) => x.id !== g.id); save(); rerender(); toast("Gasto apagado");
+      state.gastos = state.gastos.filter((x) => x.id !== g.id); save(); rerender(); Sfx.play("pop"); toast("Gasto apagado");
     }));
     view.querySelectorAll("[data-del-renda]").forEach((b) => b.addEventListener("click", () => {
       const g = state.rendas.find((x) => x.id === b.dataset.delRenda);
@@ -689,7 +705,8 @@
 
     view.querySelectorAll("[data-guardei]").forEach((b) => b.addEventListener("click", () => {
       const i = Number(b.dataset.guardei);
-      setReal(i, { moto: plan[i].moto }); save(); renderPlano(); toast(`Boa! ${brl(plan[i].moto)} guardados em ${MESES[i]}`);
+      const antes = totalGuardado();
+      setReal(i, { moto: plan[i].moto }); save(); renderPlano(); celebrarGuardado(antes, plan[i].moto);
     }));
     view.querySelectorAll("[data-undo]").forEach((b) => b.addEventListener("click", () => {
       setReal(Number(b.dataset.undo), { moto: null }); save(); renderPlano();
@@ -697,7 +714,7 @@
     view.querySelectorAll("[data-nb]").forEach((b) => b.addEventListener("click", () => {
       const i = Number(b.dataset.nb), pago = !nbPago(i);
       setReal(i, { nb: pago }); save(); renderPlano();
-      toast(pago ? `Parcela ${nbNumero(state.settings, i)}/${state.settings.notebookTotal} marcada como paga` : "Parcela desmarcada");
+      if (pago) celebrarParcela(i); else { Sfx.play("pop"); toast("Parcela desmarcada"); }
     }));
     view.querySelectorAll("[data-real]").forEach((inp) => inp.addEventListener("change", () => {
       const i = Number(inp.dataset.real);
@@ -729,7 +746,10 @@
     const notebookDepois = mesCompra < nbParcelas2027(s) ? s.notebook : 0;
     const reserva = plan[mesCompra].reserva;
     const folga = s.salario - notebookDepois - reserva - fixosTotal() - custoMes;
-    return { entrada, financiado, parcela, totalPago, juros, uso, custoMes, mesCompra, idx, notebookDepois, reserva, folga, pctSal: s.salario ? parcela / s.salario : 0 };
+    // Entrada para a parcela ficar em até 25% do salário (arredondada para cima, de 100 em 100)
+    const fator = j === 0 ? 1 / n : j / (1 - Math.pow(1 + j, -n));
+    const entradaIdeal = Math.max(0, Math.ceil((sim.preco - (0.25 * s.salario) / fator) / 100) * 100);
+    return { entrada, financiado, parcela, totalPago, juros, uso, custoMes, mesCompra, idx, notebookDepois, reserva, folga, entradaIdeal, pctSal: s.salario ? parcela / s.salario : 0 };
   }
   function renderMoto() {
     const sim = state.sim, s = state.settings;
@@ -740,8 +760,12 @@
       <div class="grid sim-grid">
         <form class="card" id="sim" novalidate>
           <div class="card-head"><h2>🏍️ A moto</h2></div>
+          <div class="moto-pick" role="radiogroup" aria-label="Qual moto">
+            ${Object.entries(MOTOS).map(([k, m]) => `<button type="button" role="radio" class="moto-opt" data-moto="${k}" aria-checked="${sim.modelo === k}">
+              <b>${k === "outra" ? "Outra" : m.nome}</b><small>${m.preco ? "≈ " + brl(m.preco) : "preço livre"}</small></button>`).join("")}
+          </div>
           <div class="settings-grid">
-            ${f("preco", "Preço da moto", sim.preco, "R$", "Factor 150 2017 ≈ R$ 11.800 na FIPE")}
+            ${f("preco", "Preço da moto", sim.preco, "R$", (MOTOS[sim.modelo] || MOTOS.outra).fipe)}
             ${f("entrada", "Entrada", sim.entrada == null ? s.meta : sim.entrada, "R$", "Começa com a sua meta")}
             ${f("juros", "Juros ao mês", sim.juros, "%", "Moto usada costuma ficar entre 2% e 3,5%")}
           </div>
@@ -764,13 +788,17 @@
       const cabe = c.folga >= 0;
       out.innerHTML = `
         <section class="card sim-result">
-          <div class="label">Parcela estimada</div>
-          <div class="big mono">${brl(c.parcela)}<small class="muted"> /mês</small></div>
+          <div class="label">${esc(nomeMoto() === "moto" ? "Parcela estimada" : nomeMoto() + " · parcela estimada")}</div>
+          <div class="big mono"><span data-count="${c.parcela}">${brl(c.parcela)}</span><small class="muted"> /mês</small></div>
           <div class="of">${state.sim.prazo}x · financiando ${brl(c.financiado)}</div>
           <div class="rows" style="margin-top:14px">
             <div><span class="muted">Entrada</span><span class="mono">${brl(c.entrada)}</span></div>
             <div><span class="muted">Juros no total</span><span class="mono">${brl(c.juros)}</span></div>
             <div class="total"><span>Total pago pela moto</span><span class="mono">${brl(c.totalPago)}</span></div>
+          </div>
+          <div class="ideal">
+            <div><small class="muted">Entrada ideal (parcela até 25% do salário)</small><b class="mono">${brl(c.entradaIdeal)}</b></div>
+            ${Math.abs(c.entradaIdeal - s.meta) >= 1 ? `<button class="btn btn-sm btn-in" type="button" data-usar-meta="${c.entradaIdeal}">Usar como meta</button>` : `<span class="tag done">é a sua meta ✓</span>`}
           </div>
         </section>
         <section class="card" style="margin-top:14px">
@@ -790,9 +818,24 @@
         </section>`;
     };
     paint();
+    out.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-usar-meta]"); if (!b) return;
+      state.settings.meta = Number(b.dataset.usarMeta); state.sim.entrada = null; save();
+      Sfx.play("success"); toast(`Nova meta: ${brl(state.settings.meta)} 🎯`); renderMoto();
+    });
+    form.querySelectorAll("[data-moto]").forEach((b) => b.addEventListener("click", () => {
+      const k = b.dataset.moto;
+      state.sim.modelo = k;
+      if (MOTOS[k].preco) state.sim.preco = MOTOS[k].preco;
+      save(); Sfx.play("tap"); renderMoto();
+    }));
     form.addEventListener("input", (e) => {
       const k = e.target.name; if (!k) return;
       const v = parseMoney(e.target.value);
+      if (k === "preco" && state.sim.modelo !== "outra" && v !== MOTOS[state.sim.modelo].preco) {
+        state.sim.modelo = "outra";
+        form.querySelectorAll("[data-moto]").forEach((x) => x.setAttribute("aria-checked", String(x.dataset.moto === "outra")));
+      }
       if (k === "entrada") state.sim.entrada = Number.isFinite(v) ? Math.max(0, v) : null;
       else if (Number.isFinite(v) && v >= 0) state.sim[k] = v;
       save(); paint();
@@ -845,6 +888,13 @@
         </form>
 
         <section class="card">
+          <div class="card-head"><h2>🔊 Sons e animações</h2></div>
+          <label class="switch-row"><span><b>Efeitos sonoros</b><small class="muted">Moedinha ao guardar, som de conquista ao bater metas. No iPhone, o modo silencioso desliga os sons.</small></span>
+            <input type="checkbox" class="switch" id="som" ${state.prefs.som ? "checked" : ""} /></label>
+          <div class="actions" style="margin-top:10px"><button class="btn btn-sm" type="button" id="som-teste">▶ Testar som</button></div>
+        </section>
+
+        <section class="card">
           <div class="card-head"><h2>🔔 Lembretes</h2></div>
           <p class="muted" style="margin-top:-6px">O app avisa no Painel quando algo vence. Para receber o alerta no celular mesmo com o app fechado, adicione os lembretes ao calendário: dia de guardar o dinheiro da moto, parcelas do notebook, matrícula e fechamento do mês.</p>
           <div class="actions"><button class="btn btn-sm" type="button" id="ics">📅 Adicionar ao calendário</button></div>
@@ -890,8 +940,10 @@
         next[k] = v;
       }
       err.hidden = true;
-      state.settings = next; save(); toast("Ajustes salvos");
+      state.settings = next; save(); Sfx.play("tap"); toast("Ajustes salvos");
     });
+    view.querySelector("#som").addEventListener("change", (e) => { state.prefs.som = e.target.checked; save(); if (e.target.checked) Sfx.play("coin"); });
+    view.querySelector("#som-teste").addEventListener("click", () => { Sfx.play("success", true); confete(60); });
     view.querySelector("#ics").addEventListener("click", () => { baixar("lembretes-plano-2027.ics", gerarICS(), "text/calendar;charset=utf-8"); toast("Lembretes gerados"); });
     view.querySelector("#exp").addEventListener("click", () => baixar(`meu-plano-2027-${todayISO()}.json`, JSON.stringify(state, null, 2), "application/json"));
     view.querySelector("#imp").addEventListener("change", async (e) => {
@@ -940,6 +992,7 @@
     setTipo(t);
     document.getElementById("gasto-error").hidden = true;
     if (typeof dlg.showModal === "function") dlg.showModal(); else dlg.setAttribute("open", "");
+    Sfx.play("whoosh");
     setTimeout(() => gForm.valor.focus(), 50);
   }
   dlg.querySelector("[data-close]").addEventListener("click", () => dlg.close());
@@ -951,18 +1004,188 @@
     const valor = parseMoney(gForm.valor.value);
     const desc = gForm.desc.value.trim();
     const data = gForm.data.value;
-    if (!Number.isFinite(valor) || valor <= 0) return fail("Digite um valor maior que zero.", gForm.valor);
+    if (!Number.isFinite(valor) || valor <= 0) { Sfx.play("erro"); return fail("Digite um valor maior que zero.", gForm.valor); }
     if (!desc) return fail("Escreva uma descrição curta.", gForm.desc);
     if (!isISO(data)) return fail("Escolha a data.");
+    const antes = totalGuardado();
     if (tipo === "gasto") state.gastos.push({ id: uid(), data, desc, cat: catSel, valor });
     else state.rendas.push({ id: uid(), data, desc, valor, destino });
     save(); dlg.close();
-    toast(tipo === "gasto" ? `Gasto de ${brl(valor)} salvo` : destino === "moto" ? `+${brl(valor)} para a moto 🏍️` : `+${brl(valor)} de renda extra`);
+    if (tipo === "gasto") { Sfx.play("pop"); toast(`Gasto de ${brl(valor)} anotado`); }
+    else if (destino === "moto") setTimeout(() => celebrarGuardado(antes, valor, true), 60);
+    else { Sfx.play("coin"); confete(40); toast(sorteia([`+${brl(valor)} no bolso! 💼`, `Freela pago: +${brl(valor)} 💸`, `Mandou bem! +${brl(valor)}`])); }
     if (data.startsWith(String(ANO))) filtroMes = String(Number(data.slice(5, 7)) - 1);
     aba = "tudo";
     render();
   });
   document.getElementById("fab").addEventListener("click", () => openDialog(location.hash === "#gastos" && aba === "rendas" ? "renda" : "gasto"));
+
+  /* ---------- Incentivo ---------- */
+  const sorteia = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  function sequenciaGuardando() {
+    let n = 0;
+    const fim = isPreYear() ? -1 : currentMonthIndex();
+    for (let i = fim; i >= 0; i--) {
+      if (realMoto(i) != null) n++;
+      else if (i === fim) continue; // o mês atual ainda pode ser guardado
+      else break;
+    }
+    return n;
+  }
+  let incentivoIdx = null;
+  function mensagensIncentivo({ guardado, faltam, idxMeta, sem, nb, adiantou }) {
+    const s = state.settings, moto = nomeMoto(), pct = s.meta ? guardado / s.meta : 0;
+    const meses = s.motoMes ? Math.ceil(faltam / s.motoMes) : 0;
+    const seq = sequenciaGuardando();
+    const out = [];
+    if (faltam <= 0) out.push({ e: "🏆", t: "Meta batida!", m: `A entrada da ${moto} está pronta. Agora é escolher a moto com calma e conferir a documentação.` });
+    if (seq >= 2) out.push({ e: "🔥", t: `${seq} meses seguidos guardando`, m: "Constância vence tudo. Não quebra a sequência!" });
+    if (pct >= 0.75 && faltam > 0) out.push({ e: "🏁", t: "Reta final!", m: `Faltam só ${brl(faltam)}. A ${moto} já está quase na garagem.` });
+    else if (pct >= 0.5 && faltam > 0) out.push({ e: "⚡", t: "Mais da metade!", m: `Você já passou dos 50%. Faltam ${brl(faltam)} para a entrada.` });
+    else if (pct >= 0.25 && faltam > 0) out.push({ e: "🚀", t: "Um quarto do caminho", m: "O começo é a parte mais difícil, e você já passou por ela." });
+    if (adiantou) out.push({ e: "💼", t: "Freela vale ouro", m: `Seus trabalhos extras adiantaram a moto em ${plural(adiantou, "mês", "meses")}. Cada cliente novo conta!` });
+    if (faltam > 0 && meses > 0) out.push({ e: "🏍️", t: `${plural(meses, "mês", "meses")} para a ${moto}`, m: `Guardando ${brl(s.motoMes)} por mês, a entrada fica pronta em ${nomeMeta(idxMeta).toLowerCase()}.` });
+    if (sem.limite > 0 && sem.resta >= 0 && sem.gasto > 0) out.push({ e: "✅", t: "Semana sob controle", m: `Ainda dá para gastar ${brl(sem.resta)} até domingo sem sair do plano.` });
+    if (sem.resta < 0) out.push({ e: "🧭", t: "Semana apertada", m: "Passou um pouco do limite. Segurar os gastos nos próximos dias já resolve." });
+    if (nb.quitado) out.push({ e: "💻", t: "Notebook quitado!", m: `São ${brl(s.notebook)} a mais livres todo mês. Que tal mandar parte para a moto?` });
+    else if (nb.total && nb.pagas / nb.total >= 0.5) out.push({ e: "💻", t: `Notebook: ${nb.pagas}/${nb.total}`, m: "Mais da metade paga. Logo essa parcela vira dinheiro livre." });
+    if (isPreYear()) out.push({ e: "🌱", t: "2027 começa agora", m: `Já dá para guardar algo em dezembro: lance em Ajustes como "já guardado antes de 2027".` });
+    out.push(sorteia([
+      { e: "💪", t: "Um mês de cada vez", m: "Disciplina hoje, moto na garagem amanhã." },
+      { e: "🧠", t: "Dica do dia", m: "Antes de comprar algo, espere 24h. Se ainda quiser, compre sem culpa." },
+      { e: "🎯", t: "Foco no objetivo", m: `Cada ${brl(50)} não gasto é um passo a mais até a ${moto}.` },
+    ]));
+    return out;
+  }
+  function incentivoCard(ctx) {
+    const lista = mensagensIncentivo(ctx);
+    if (incentivoIdx == null) incentivoIdx = new Date().getDate() % lista.length;
+    const m = lista[incentivoIdx % lista.length];
+    return `<section class="incentivo" aria-live="polite">
+      <span class="inc-emoji" aria-hidden="true">${m.e}</span>
+      <div class="inc-txt"><b>${esc(m.t)}</b><span>${esc(m.m)}</span></div>
+      ${lista.length > 1 ? `<button class="icon-btn inc-next" type="button" aria-label="Outra mensagem" onclick="this.dispatchEvent(new CustomEvent('proxima', { bubbles: true }))">↻</button>` : ""}
+    </section>`;
+  }
+  view.addEventListener("proxima", () => {
+    incentivoIdx = (incentivoIdx ?? 0) + 1; Sfx.play("tap");
+    const ctxEl = view.querySelector(".incentivo"); if (!ctxEl) return;
+    renderPainel();
+  });
+
+  /* ---------- Comemorações ---------- */
+  function celebrarGuardado(antes, valor, freela = false) {
+    const depois = totalGuardado(), meta = state.settings.meta;
+    if (antes < meta && depois >= meta) {
+      Sfx.play("success"); confete(160);
+      toast(`🏆 Meta batida! Entrada da ${nomeMoto()} pronta!`);
+      return;
+    }
+    const marcos = [0.75, 0.5, 0.25].find((m) => antes / meta < m && depois / meta >= m); // o maior marco cruzado
+    Sfx.play("coin"); confete(marcos ? 110 : 50);
+    if (marcos) toast(`🎉 ${Math.round(marcos * 100)}% da meta! Continua assim!`);
+    else toast(sorteia(freela
+      ? [`+${brl(valor)} direto para a moto! 🏍️`, `Freela virou moto: +${brl(valor)} 🚀`]
+      : [`Boa! ${brl(valor)} guardados 💪`, `Mais ${brl(valor)} perto da ${nomeMoto()} 🏍️`, `Disciplina é tudo! +${brl(valor)} 🔥`]));
+  }
+  function celebrarParcela(i) {
+    const st = nbStatus(state.settings);
+    if (st.quitado) { Sfx.play("success"); confete(140); toast("💻 Notebook quitado! Parabéns!"); return; }
+    Sfx.play("coin"); confete(35);
+    toast(sorteia([`Parcela ${nbNumero(state.settings, i)}/${st.total} paga ✓`, `Uma a menos! ${st.pagas}/${st.total} pagas 💻`]));
+  }
+
+  /* ---------- Sons (sintetizados, sem arquivos) ---------- */
+  const Sfx = (() => {
+    let ac;
+    const ctx = () => {
+      const C = window.AudioContext || window.webkitAudioContext;
+      if (!C) return null;
+      if (!ac) ac = new C();
+      if (ac.state === "suspended") ac.resume();
+      return ac;
+    };
+    function tom(freq, ini, dur, tipo = "sine", vol = 0.15, ate) {
+      const a = ctx(); if (!a) return;
+      const t = a.currentTime + ini, o = a.createOscillator(), g = a.createGain();
+      o.type = tipo; o.frequency.setValueAtTime(freq, t);
+      if (ate) o.frequency.exponentialRampToValueAtTime(ate, t + dur);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(vol, t + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g).connect(a.destination); o.start(t); o.stop(t + dur + 0.03);
+    }
+    const sons = {
+      coin: () => { tom(988, 0, 0.09, "square", 0.06); tom(1319, 0.08, 0.32, "square", 0.06); },
+      pop: () => tom(520, 0, 0.12, "sine", 0.14, 260),
+      tap: () => tom(720, 0, 0.05, "sine", 0.05),
+      whoosh: () => tom(260, 0, 0.16, "sine", 0.05, 820),
+      erro: () => tom(240, 0, 0.22, "sawtooth", 0.05, 150),
+      success: () => [523.25, 659.25, 783.99, 1046.5].forEach((f, k) => tom(f, k * 0.09, 0.42, "triangle", 0.11)),
+    };
+    const vib = { success: [30, 40, 30, 40, 60], coin: 18, erro: [40, 30, 40] };
+    return {
+      play(nome, forcar = false) {
+        if (!forcar && !state.prefs.som) return;
+        try { sons[nome] && sons[nome](); } catch { /* sem áudio */ }
+        if (navigator.vibrate && vib[nome]) navigator.vibrate(vib[nome]);
+      },
+    };
+  })();
+
+  /* ---------- Animações ---------- */
+  const semMovimento = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function confete(qtd = 80) {
+    if (semMovimento()) return;
+    const cv = document.createElement("canvas");
+    cv.className = "confete"; document.body.append(cv);
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+    const g = cv.getContext("2d"); g.scale(dpr, dpr);
+    const cores = ["#C6F36B", "#F5C35B", "#5ECBB9", "#FF8F6B", "#8FB8FF", "#E58BD4"];
+    const ps = Array.from({ length: qtd }, () => ({
+      x: innerWidth / 2 + (Math.random() - 0.5) * 120, y: innerHeight * 0.35,
+      vx: (Math.random() - 0.5) * 11, vy: -Math.random() * 11 - 4, r: Math.random() * 6 + 4,
+      a: Math.random() * Math.PI, va: (Math.random() - 0.5) * 0.35, c: cores[(Math.random() * cores.length) | 0],
+    }));
+    const t0 = performance.now();
+    (function frame(t) {
+      const dt = t - t0;
+      g.clearRect(0, 0, innerWidth, innerHeight);
+      for (const p of ps) {
+        p.vy += 0.32; p.vx *= 0.99; p.x += p.vx; p.y += p.vy; p.a += p.va;
+        g.save(); g.translate(p.x, p.y); g.rotate(p.a); g.globalAlpha = Math.max(0, 1 - dt / 1800);
+        g.fillStyle = p.c; g.fillRect(-p.r / 2, -p.r / 4, p.r, p.r / 2); g.restore();
+      }
+      if (dt < 1800) requestAnimationFrame(frame); else cv.remove();
+    })(t0);
+  }
+  const ultimosValores = new Map();
+  let ultimoAnel = null;
+  function animarTela() {
+    const mover = !semMovimento();
+    // Números contando até o valor
+    view.querySelectorAll("[data-count]").forEach((el, k) => {
+      const alvo = Number(el.dataset.count);
+      const chave = (location.hash || "#painel") + k;
+      const de = ultimosValores.has(chave) ? ultimosValores.get(chave) : 0;
+      ultimosValores.set(chave, alvo);
+      if (!mover || de === alvo || !Number.isFinite(alvo)) return;
+      const t0 = performance.now(), dur = 750;
+      (function passo(t) {
+        const f = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - f, 3);
+        el.textContent = brl(Math.round((de + (alvo - de) * e) * 100) / 100);
+        if (f < 1) requestAnimationFrame(passo); else el.textContent = brl(alvo);
+      })(t0);
+    });
+    // Anel e barras crescendo
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      view.querySelectorAll("[data-off]").forEach((c) => { c.setAttribute("stroke-dashoffset", c.dataset.off); ultimoAnel = Number(c.dataset.off); });
+      view.querySelectorAll("[data-w]").forEach((b) => { b.style.width = b.dataset.w + "%"; });
+    }));
+  }
+  new MutationObserver(animarTela).observe(view, { childList: true });
+  new MutationObserver((ms) => { if (ms.some((m) => m.target.id === "sim-out")) animarTela(); }).observe(view, { childList: true, subtree: true });
 
   /* ---------- Toast ---------- */
   let tt;

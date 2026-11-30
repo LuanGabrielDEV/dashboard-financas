@@ -10,7 +10,8 @@ Painel pessoal (PWA) para acompanhar o orçamento de 2027, a meta da entrada da 
 - **Limite da semana:** o que sobra no mês dividido por semana, com barra de progresso.
 - **Gastos fixos:** contas que se repetem todo mês (ex.: celular R$ 35); dá para adicionar quantos quiser.
 - **Fechamento do mês:** resumo com gasto, sobra, quanto guardou e comparação por categoria com o mês anterior.
-- **Simulador da moto:** parcela, juros, total pago, custos para rodar e se cabe no orçamento.
+- **Simulador da moto:** Crosser 150, Bros 160 ou outra; parcela, juros, total pago, entrada ideal (parcela até 25% do salário), custos para rodar e se cabe no orçamento.
+- **Incentivo e comemorações:** mensagens de motivação conforme o progresso, confete e efeitos sonoros (desligáveis em Ajustes) ao guardar, receber freela, pagar parcela e bater metas.
 - **Lembretes:** avisos no painel (parcela, dia de guardar, matrícula) e exportação para o calendário do celular (.ics).
 - **Ajustes:** salário, contas, meta, dias de vencimento e backup (exportar/importar) dos dados.
 
