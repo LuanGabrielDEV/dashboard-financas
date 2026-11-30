@@ -1,6 +1,6 @@
 /* Service worker: rede primeiro (sempre a versão mais nova), cache só quando estiver offline */
-const VERSION = "plano2027-v6";
-const SHELL = ["/", "/index.html", "/styles.css?v=6", "/app.js?v=6", "/manifest.webmanifest", "/icons/icon.svg", "/icons/icon-192.png", "/icons/icon-512.png"];
+const VERSION = "plano2027-v7";
+const SHELL = ["/", "/index.html", "/styles.css?v=7", "/app.js?v=7", "/manifest.webmanifest", "/icons/icon.svg", "/icons/icon-192.png", "/icons/icon-512.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

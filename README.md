@@ -1,6 +1,6 @@
 # Meu Plano 2027 — dashboard de finanças
 
-Painel pessoal (PWA) para acompanhar o orçamento de 2027, a meta da entrada da moto e os gastos do dia a dia.
+Painel pessoal (PWA) para acompanhar o orçamento de dezembro/2026 a dezembro/2027, a meta da entrada da moto e os gastos do dia a dia.
 
 - **Painel:** quanto já foi guardado para a moto, previsão de quando a meta é batida, sobra e gastos do mês, reserva da faculdade e gráficos.
 - **Gastos:** lançamento rápido pelo botão **+**, com categoria e data.
