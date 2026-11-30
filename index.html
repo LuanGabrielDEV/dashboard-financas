@@ -5,31 +5,31 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>ContAi</title>
   <meta name="description" content="ContAi: seus gastos, saldo e metas em um só lugar." />
-  <meta name="theme-color" content="#0E1311" />
+  <meta name="theme-color" content="#0F0F0E" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="ContAi" />
   <link rel="manifest" href="/manifest.webmanifest" />
-  <link rel="icon" href="/icons/icon.svg?v=9" type="image/svg+xml" />
-  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=9" />
+  <link rel="icon" href="/icons/icon.svg?v=11" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=11" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=DM+Sans:wght@400;500;600&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=10" />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css?v=12" />
 </head>
 <body>
   <div class="app">
     <nav class="nav" aria-label="Navegação principal">
       <div class="brand" aria-hidden="true">
-        <img class="brand-mark" src="/icons/icon.svg" alt="" width="36" height="36" />
+        <img class="brand-mark" src="/icons/icon.svg?v=11" alt="" width="32" height="32" />
         <span class="brand-name">Cont<span class="ai">Ai</span></span>
       </div>
       <a href="#painel" class="nav-link" data-view="painel">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13h6V4H4zm10 7h6V11h-6zM4 20h6v-4H4zm10-16v4h6V4z"/></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="9" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="5" rx="1.5"/><rect x="13.5" y="11.5" width="7" height="9" rx="1.5"/><rect x="3.5" y="15.5" width="7" height="5" rx="1.5"/></svg>
         <span>Painel</span>
       </a>
       <a href="#gastos" class="nav-link" data-view="gastos">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
         <span>Gastos</span>
       </a>
       <button class="nav-add" id="fab" type="button" aria-label="Lançar gasto ou renda extra">
@@ -37,7 +37,7 @@
         <span>Lançar</span>
       </button>
       <a href="#plano" class="nav-link" data-view="plano">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5zM5 9h14M9 4v16"/></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>
         <span>Plano</span>
       </a>
       <a href="#moto" class="nav-link" data-view="moto">
@@ -45,8 +45,8 @@
         <span>Moto</span>
       </a>
       <a href="#assistente" class="nav-link nav-desk" data-view="assistente">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/></svg>
-        <span>Assistente IA</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 12c0 4.1-3.8 7.5-8.5 7.5-1.3 0-2.6-.3-3.7-.8L3.5 20l1.4-3.9C4 14.9 3.5 13.5 3.5 12c0-4.1 3.8-7.5 8.5-7.5s8.5 3.4 8.5 7.5z"/></svg>
+        <span>Assistente</span>
       </a>
       <a href="#ajustes" class="nav-link nav-desk" data-view="ajustes">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M4.9 4.9 7 7m10 10 2.1 2.1M4.9 19.1 7 17m10-10 2.1-2.1"/></svg>
@@ -62,7 +62,7 @@
     <form method="dialog" id="gasto-form" class="sheet-body" novalidate>
       <header class="sheet-head">
         <h2 id="dlg-title">Novo gasto</h2>
-        <button type="button" class="icon-btn" data-close aria-label="Fechar">✕</button>
+        <button type="button" class="icon-btn" data-close aria-label="Fechar"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
       </header>
       <div class="seg" role="tablist" aria-label="Tipo">
         <button type="button" role="tab" data-tipo="gasto" aria-selected="true">Gasto</button>
@@ -83,8 +83,8 @@
       <fieldset class="field" id="destino-field" hidden>
         <legend>Para onde vai esse dinheiro?</legend>
         <div class="chips">
-          <button type="button" class="chip" data-destino="moto" aria-pressed="true">🏍️ Para a moto</button>
-          <button type="button" class="chip" data-destino="livre" aria-pressed="false">💸 Fica livre no mês</button>
+          <button type="button" class="chip" data-destino="moto" aria-pressed="true">Para a moto</button>
+          <button type="button" class="chip" data-destino="livre" aria-pressed="false">Fica livre no mês</button>
         </div>
       </fieldset>
       <label class="field" id="conta-field" hidden>
@@ -104,7 +104,7 @@
     <form method="dialog" id="conta-form" class="sheet-body" novalidate>
       <header class="sheet-head">
         <h2 id="conta-title">Nova conta</h2>
-        <button type="button" class="icon-btn" data-close aria-label="Fechar">✕</button>
+        <button type="button" class="icon-btn" data-close aria-label="Fechar"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
       </header>
       <label class="field">
         <span>Nome</span>
@@ -114,7 +114,7 @@
         <span>Saldo de hoje</span>
         <div class="money-input"><span>R$</span><input name="saldo" inputmode="decimal" autocomplete="off" placeholder="0,00" required /></div>
         <p class="hint" id="conta-hint"></p>
-        <button class="btn btn-sm" type="button" id="conta-ler" style="margin-top:8px">📷 Ler saldo de um print</button>
+        <button class="btn btn-sm" type="button" id="conta-ler" style="margin-top:8px">Ler saldo de um print</button>
       </label>
       <fieldset class="field">
         <legend>Ícone</legend>
@@ -128,6 +128,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="/app.js?v=10" defer></script>
+  <script src="/app.js?v=11" defer></script>
 </body>
 </html>

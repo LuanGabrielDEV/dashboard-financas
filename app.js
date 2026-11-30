@@ -7,14 +7,44 @@
   const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
   const MES_CURTO = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
   const CATS = [
-    { id: "transporte", label: "Transporte", ico: "🚌", color: "#5ECBB9" },
-    { id: "alimentacao", label: "Alimentação", ico: "🍽️", color: "#FF8F6B" },
-    { id: "faculdade", label: "Faculdade", ico: "🎓", color: "#8FB8FF" },
-    { id: "celular", label: "Celular e internet", ico: "📱", color: "#F5C35B" },
-    { id: "lazer", label: "Lazer", ico: "🎉", color: "#E58BD4" },
-    { id: "outros", label: "Outros", ico: "📦", color: "#93A39A" },
+    { id: "transporte", label: "Transporte", ico: "bus", color: "#7FB8A4" },
+    { id: "alimentacao", label: "Alimentação", ico: "food", color: "#E9A23B" },
+    { id: "faculdade", label: "Faculdade", ico: "cap", color: "#8C9EFF" },
+    { id: "celular", label: "Celular e internet", ico: "phone", color: "#D98BB0" },
+    { id: "lazer", label: "Lazer", ico: "ticket", color: "#B9A6F2" },
+    { id: "outros", label: "Outros", ico: "box", color: "#8F8A80" },
   ];
   const catById = (id) => CATS.find((c) => c.id === id) || CATS[CATS.length - 1];
+  const ICONS = {
+    bus: '<rect x="5" y="3.5" width="14" height="14" rx="3"/><path d="M5 11h14M8.5 20.5v-3M15.5 20.5v-3"/><circle cx="8.5" cy="14.5" r=".6"/><circle cx="15.5" cy="14.5" r=".6"/>',
+    food: '<path d="M7 3v8a2 2 0 0 0 2 2v8M11 3v6M7 3v6M17 21V3c-2 1-3 4-3 8h3"/>',
+    cap: '<path d="M2.5 9 12 4.5 21.5 9 12 13.5z"/><path d="M6.5 11v4.5c1.6 1.4 3.4 2 5.5 2s3.9-.6 5.5-2V11M21.5 9v5"/>',
+    phone: '<rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/>',
+    ticket: '<path d="M3.5 8.5a2 2 0 0 0 0 4v3a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-3a2 2 0 0 1 0-4v-3a2 2 0 0 0-2-2h-13a2 2 0 0 0-2 2z"/><path d="M14 4v2.5M14 10.5v2.5M14 17v.5"/>',
+    box: '<path d="m3.5 7.5 8.5-4 8.5 4v9l-8.5 4-8.5-4z"/><path d="m3.5 7.5 8.5 4 8.5-4M12 11.5v9"/>',
+    bank: '<path d="M3 9.5 12 4l9 5.5M4.5 20.5h15M6 10.5v7M10 10.5v7M14 10.5v7M18 10.5v7"/>',
+    card: '<rect x="2.5" y="5.5" width="19" height="13" rx="2.5"/><path d="M2.5 10h19M6.5 14.5h4"/>',
+    cash: '<rect x="2.5" y="6.5" width="19" height="11" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 9.5v5M18 9.5v5"/>',
+    piggy: '<path d="M19 11.5c0-3.6-3.1-6-7-6-4.3 0-7.5 2.7-7.5 6.3 0 2 .9 3.6 2.5 4.7V20h3v-2h4v2h3v-3c1-.5 1.8-1.3 2.2-2.3H21.5v-3.2z"/><path d="M9.5 5.6c.3-1.3 1.4-2.1 2.8-2.1M15.5 10.5h.01"/>',
+    moto: '<circle cx="5.5" cy="16.5" r="3.5"/><circle cx="18.5" cy="16.5" r="3.5"/><path d="M5.5 16.5 10 9h5l3.5 7.5M8 9h3M15 9l-1.5-3H16"/>',
+    briefcase: '<rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7M3 12.5h18"/>',
+    pin: '<path d="M12 21s-6.5-5.6-6.5-11A6.5 6.5 0 0 1 18.5 10c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    alert: '<path d="M12 4 2.8 19.5h18.4z"/><path d="M12 10v4.5M12 17h.01"/>',
+    bell: '<path d="M6 16.5V11a6 6 0 1 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
+    refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7M20 4.5V11h-6.5"/>',
+    image: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="9.5" r="1.8"/><path d="m21 15.5-5-5-9 9"/>',
+    upload: '<path d="M12 15.5V4M7 8.5l5-4.5 5 4.5M4.5 15v3.5a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V15"/>',
+    download: '<path d="M12 4v11.5M7 11l5 4.5 5-4.5M4.5 15v3.5a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V15"/>',
+    chat: '<path d="M20.5 12c0 4.1-3.8 7.5-8.5 7.5-1.3 0-2.6-.3-3.7-.8L3.5 20l1.4-3.9C4 14.9 3.5 13.5 3.5 12c0-4.1 3.8-7.5 8.5-7.5s8.5 3.4 8.5 7.5z"/>',
+    send: '<path d="M4.5 12h13M12.5 6l6 6-6 6"/>',
+    check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+    laptop: '<rect x="4.5" y="5" width="15" height="10.5" rx="1.5"/><path d="M2.5 19h19"/>',
+    chart: '<path d="M4 20V4M4 20h16M8.5 16v-4M12.5 16V9M16.5 16v-6"/>',
+    sound: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/>',
+    calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  };
+  const ic = (n, size = 18) => `<svg class="ic" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n] || ICONS.box}</svg>`;
   // Meses do plano: dezembro/2026 (para já começar) + os 12 meses de 2027
   const PER = [{ a: 2026, m: 11 }, ...Array.from({ length: 12 }, (_, m) => ({ a: ANO, m }))];
   const N = PER.length;
@@ -46,7 +76,8 @@
     fixos: [{ id: "fx-celular", desc: "Celular", valor: 35, cat: "celular" }],
     contas: [],
   };
-  const ICONES_CONTA = ["🏦", "💳", "💵", "🐷", "🏍️", "📱"];
+  const ICONES_CONTA = ["bank", "card", "cash", "piggy", "moto", "phone"];
+  const EMOJI_CONTA = { "": "bank", "": "card", "": "cash", "": "piggy", "": "moto", "": "phone" }; // dados antigos
 
   /* ---------- Estado ---------- */
   const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -111,7 +142,7 @@
     const prefs = { som: !(d.prefs && d.prefs.som === false), iaToken: String((d.prefs && d.prefs.iaToken) || "").slice(0, 80) };
     const contas = (Array.isArray(d.contas) ? d.contas : [])
       .filter((c) => c && Number.isFinite(Number(c.saldo)))
-      .map((c) => ({ id: txt(c.id || uid(), 40), nome: txt(c.nome, 30) || "Conta", ico: ICONES_CONTA.includes(c.ico) ? c.ico : "🏦",
+      .map((c) => ({ id: txt(c.id || uid(), 40), nome: txt(c.nome, 30) || "Conta", ico: ICONES_CONTA.includes(c.ico) ? c.ico : EMOJI_CONTA[c.ico] || "bank",
         saldo: Math.round(Number(c.saldo) * 100) / 100, atualizado: isISO(c.atualizado) ? c.atualizado : todayISO() }));
     return { v: 3, settings: s, sim, prefs, real, gastos, rendas, fixos, contas };
   }
@@ -281,14 +312,14 @@
     }
     for (let i = 0; i < N; i++) g += `<text x="${x(i)}" y="${H - 6}" text-anchor="middle">${curto(i)}</text>`;
     return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Evolução do dinheiro guardado para a moto">
-      <defs><linearGradient id="ga" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#C6F36B" stop-opacity=".22"/><stop offset="1" stop-color="#C6F36B" stop-opacity="0"/></linearGradient></defs>
+      <defs><linearGradient id="ga" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#FF6B2C" stop-opacity=".14"/><stop offset="1" stop-color="#FF6B2C" stop-opacity="0"/></linearGradient></defs>
       ${g}
-      <line x1="${P.l}" x2="${W - P.r}" y1="${y(meta)}" y2="${y(meta)}" stroke="#F5C35B" stroke-width="1.5" stroke-dasharray="6 5"/>
-      <text x="${W - P.r}" y="${y(meta) - 6}" text-anchor="end" style="fill:#F5C35B">meta ${brl(meta)}</text>
+      <line x1="${P.l}" x2="${W - P.r}" y1="${y(meta)}" y2="${y(meta)}" stroke="#E9A23B" stroke-width="1.5" stroke-dasharray="6 5"/>
+      <text x="${W - P.r}" y="${y(meta) - 6}" text-anchor="end" style="fill:#E9A23B">meta ${brl(meta)}</text>
       <path d="${path(planned)}L${x(N - 1)},${y(0)}L${x(0)},${y(0)}Z" fill="url(#ga)"/>
-      <path d="${path(planned)}" fill="none" stroke="#C6F36B" stroke-opacity=".55" stroke-width="2" stroke-dasharray="4 4"/>
-      ${real.length ? `<path d="${path(real)}" fill="none" stroke="#C6F36B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-      <circle cx="${x(real.length - 1)}" cy="${y(real[real.length - 1])}" r="5" fill="#C6F36B"/>` : ""}
+      <path d="${path(planned)}" fill="none" stroke="#F2EDE4" stroke-opacity=".35" stroke-width="1.5" stroke-dasharray="4 5"/>
+      ${real.length ? `<path d="${path(real)}" fill="none" stroke="#FF6B2C" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="${x(real.length - 1)}" cy="${y(real[real.length - 1])}" r="5" fill="#FF6B2C"/>` : ""}
     </svg>`;
   }
   function barChart(plan) {
@@ -307,9 +338,9 @@
     plan.forEach((m, i) => {
       const x0 = P.l + i * bw + bw * 0.18, w = bw * 0.3;
       const over = gastos[i] > m.sobra;
-      out += `<rect x="${x0}" y="${y(m.sobra)}" width="${w}" height="${Math.max(0, y(0) - y(m.sobra))}" rx="3" fill="#2F3B36"><title>${m.nome}: sobra prevista ${brl(m.sobra)}</title></rect>`;
-      out += `<rect x="${x0 + w + 2}" y="${y(gastos[i])}" width="${w}" height="${Math.max(0, y(0) - y(gastos[i]))}" rx="3" fill="${over ? "#FF6B6B" : "#FF8F6B"}"><title>${m.nome}: gasto ${brl(gastos[i])}</title></rect>`;
-      out += `<text x="${P.l + i * bw + bw / 2}" y="${H - 6}" text-anchor="middle" style="${i === now ? "fill:#EEF3EF;font-weight:700" : ""}">${curto(i)}</text>`;
+      out += `<rect x="${x0}" y="${y(m.sobra)}" width="${w}" height="${Math.max(0, y(0) - y(m.sobra))}" rx="3" fill="#2A2926"><title>${m.nome}: sobra prevista ${brl(m.sobra)}</title></rect>`;
+      out += `<rect x="${x0 + w + 2}" y="${y(gastos[i])}" width="${w}" height="${Math.max(0, y(0) - y(gastos[i]))}" rx="3" fill="${over ? "#F2555A" : "#D8D1C4"}"><title>${m.nome}: gasto ${brl(gastos[i])}</title></rect>`;
+      out += `<text x="${P.l + i * bw + bw / 2}" y="${H - 6}" text-anchor="middle" style="${i === now ? "fill:#F2EDE4;font-weight:700" : ""}">${curto(i)}</text>`;
     });
     return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Sobra prevista e gastos por mês">${out}</svg>`;
   }
@@ -317,7 +348,7 @@
     const total = data.reduce((t, d) => t + d.v, 0);
     const r = 54, c = 2 * Math.PI * r;
     let off = 0, segs = "";
-    if (!total) segs = `<circle cx="70" cy="70" r="${r}" fill="none" stroke="#1E2723" stroke-width="18"/>`;
+    if (!total) segs = `<circle cx="70" cy="70" r="${r}" fill="none" stroke="#22211E" stroke-width="18"/>`;
     for (const d of data) {
       if (!d.v) continue;
       const len = (d.v / total) * c;
@@ -326,8 +357,8 @@
       off += len;
     }
     return `<svg viewBox="0 0 140 140" width="140" height="140" role="img" aria-label="Gastos por categoria">${segs}
-      <text x="70" y="68" text-anchor="middle" style="font:500 11px var(--font-body);fill:#93A39A">total</text>
-      <text x="70" y="88" text-anchor="middle" style="font:600 15px var(--font-mono);fill:#EEF3EF">${brl0(total)}</text></svg>`;
+      <text x="70" y="68" text-anchor="middle" style="font:500 11px var(--sans);fill:#8F8A80">total</text>
+      <text x="70" y="88" text-anchor="middle" style="font:600 15px var(--sans);fill:#F2EDE4">${brl0(total)}</text></svg>`;
   }
   const bar = (pct, cls = "") => `<div class="meter ${cls}"><span style="width:0%" data-w="${Math.min(100, Math.max(0, pct * 100)).toFixed(1)}"></span></div>`;
 
@@ -369,6 +400,7 @@
 
   /* ---------- Contas e saldo ---------- */
   const contaById = (id) => state.contas.find((c) => c.id === id);
+  const CORES_CONTA = ["#FF6B2C", "#7FB8A4", "#E9A23B", "#8C9EFF", "#D98BB0", "#B9A6F2"];
   const saldoTotal = () => state.contas.reduce((t, c) => t + c.saldo, 0);
   function moverSaldo(contaId, delta) {
     const c = contaById(contaId); if (!c) return;
@@ -382,7 +414,7 @@
   /* ---------- Tela: Painel ---------- */
   const view = document.getElementById("view");
   const gear = `<a class="head-gear" href="#ajustes" aria-label="Ajustes"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M4.9 4.9 7 7m10 10 2.1 2.1M4.9 19.1 7 17m10-10 2.1-2.1"/></svg></a>`;
-  const iaBtn = `<a class="head-ia" href="#assistente" aria-label="Assistente de IA">✨</a>`;
+  const iaBtn = `<a class="head-ia" href="#assistente" aria-label="Assistente">${ic("chat", 20)}</a>`;
   const pageHead = (eyebrow, title, withGear = true) =>
     `<header class="page-head"><div><div class="eyebrow">${eyebrow}</div><h1>${title}</h1></div>${withGear ? `<div class="head-actions">${iaBtn}${gear}</div>` : ""}</header>`;
 
@@ -416,7 +448,7 @@
       ${pageHead(isPreYear() ? "Começa em dezembro" : nomeMes(now) + " · " + anoMes(now), 'Cont<span class="ai">Ai</span>')}
 
       ${lembretes.length ? `<section class="reminders" aria-label="Lembretes">${lembretes.map((l) => `
-        <div class="reminder ${l.tipo}"><span class="r-ico">${l.tipo === "atraso" ? "⚠️" : "🔔"}</span><span class="r-txt">${esc(l.txt)}</span>
+        <div class="reminder ${l.tipo}"><span class="r-ico">${ic(l.tipo === "atraso" ? "alert" : "bell")}</span><span class="r-txt">${esc(l.txt)}</span>
           ${l.acao === "nb" ? `<button class="btn btn-sm" type="button" data-nb-pay="${l.i}">Paguei</button>` : l.acao === "moto" ? `<button class="btn btn-sm" type="button" data-moto-ok="${l.i}">Guardei</button>` : ""}</div>`).join("")}</section>` : ""}
 
       ${incentivoCard({ guardado, faltam, idxMeta, sem, nb, adiantou })}
@@ -428,8 +460,8 @@
             <div class="big mono" data-count="${guardado}">${brl(guardado)}</div>
             <div class="of">de ${brl(s.meta)} · faltam <b>${brl(faltam)}</b></div>
             <div class="hero-meta">
-              <span class="pill ${faltam === 0 ? "ok" : ""}">🎯 Previsão: ${esc(nomeMeta(idxMeta))}</span>
-              ${adiantou ? `<span class="pill ok">⚡ Freelas adiantaram ${plural(adiantou, "mês", "meses")}</span>` : `<span class="pill">Guardando ${brl(s.motoMes)}/mês</span>`}
+              <span class="pill ${faltam === 0 ? "ok" : ""}">Previsão: ${esc(nomeMeta(idxMeta))}</span>
+              ${adiantou ? `<span class="pill ok">Freelas adiantaram ${plural(adiantou, "mês", "meses")}</span>` : `<span class="pill">Guardando ${brl(s.motoMes)}/mês</span>`}
             </div>
           </div>
           ${ringSVG(s.meta ? guardado / s.meta : 0)}
@@ -446,13 +478,13 @@
         ${saldoCard(r)}
 
         <div class="grid kpis span-2">
-          <section class="card kpi"><div class="k-label"><span class="dot" style="background:#93A39A"></span>Sobra em ${curto(now)}</div>
+          <section class="card kpi"><div class="k-label"><span class="dot" style="background:#8F8A80"></span>Sobra em ${curto(now)}</div>
             <div class="k-value" data-count="${r.m.sobra + r.rendaLivre}">${brl(r.m.sobra + r.rendaLivre)}</div><div class="k-foot">${r.rendaLivre ? `inclui ${brl(r.rendaLivre)} de freela` : "Depois das contas e de guardar"}</div></section>
-          <section class="card kpi"><div class="k-label"><span class="dot" style="background:#FF8F6B"></span>Gasto em ${curto(now)}</div>
+          <section class="card kpi"><div class="k-label"><span class="dot" style="background:#D8D1C4"></span>Gasto em ${curto(now)}</div>
             <div class="k-value" data-count="${r.gastoTotal}">${brl(r.gastoTotal)}</div><div class="k-foot">${r.fixos ? `${brl(r.fixos)} fixos + ${brl(r.variaveis)} do dia a dia` : plural(gastosDoMes(now).length, "lançamento", "lançamentos")}</div></section>
-          <section class="card kpi"><div class="k-label"><span class="dot" style="background:${r.disponivel < 0 ? "#FF6B6B" : "#C6F36B"}"></span>Ainda disponível</div>
+          <section class="card kpi"><div class="k-label"><span class="dot" style="background:${r.disponivel < 0 ? "#F2555A" : "#FF6B2C"}"></span>Ainda disponível</div>
             <div class="k-value ${r.disponivel < 0 ? "neg" : ""}" data-count="${r.disponivel}">${brl(r.disponivel)}</div><div class="k-foot">${r.disponivel < 0 ? "Passou do planejado" : "Para gastar até o fim do mês"}</div></section>
-          <section class="card kpi"><div class="k-label"><span class="dot" style="background:#5ECBB9"></span>Reserva da faculdade</div>
+          <section class="card kpi"><div class="k-label"><span class="dot" style="background:#7FB8A4"></span>Reserva da faculdade</div>
             <div class="k-value" data-count="${r.m.saldoReserva}">${brl(r.m.saldoReserva)}</div><div class="k-foot">Previsto em ${curto(now)}</div></section>
         </div>
 
@@ -461,7 +493,7 @@
         ${s.notebookTotal ? notebookCard(s, nb, now) : ""}
 
         <section class="card freela" aria-labelledby="h-freela">
-          <div class="card-head"><h2 id="h-freela">💼 Renda extra</h2><small>no plano</small></div>
+          <div class="card-head"><h2 id="h-freela">Renda extra</h2><small>no plano</small></div>
           <div class="week-num"><span class="mono" data-count="${soma(anoRendas)}">${brl(soma(anoRendas))}</span><span class="muted">${plural(anoRendas.length, "entrada", "entradas")}</span></div>
           <p class="hint">${adiantou ? `Os freelas que foram para a moto adiantaram a meta em <b>${plural(adiantou, "mês", "meses")}</b>.`
             : `Cada ${brl(s.motoMes)} de freela que vai para a moto adianta a meta em cerca de 1 mês.`}</p>
@@ -474,7 +506,7 @@
             <li><div class="tl-date"><b>${curto(p.i)}</b>${anoMes(p.i)}</div>
               <div class="tl-body"><div>${esc(p.t)}</div><small>${esc(p.d)}</small></div>
               ${p.v != null ? `<div class="tl-val">${brl(p.v)}</div>` : ""}</li>`).join("")}</ul>`
-            : `<p class="muted">Nada pendente para este ano. 🎉</p>`}
+            : `<p class="muted">Nada pendente para este ano.</p>`}
         </section>
 
         ${!isPreYear() && now > 0 ? fechamentoCard(plan, now - 1, true) : ""}
@@ -482,13 +514,13 @@
         <section class="card span-2" aria-labelledby="h-evol">
           <div class="card-head"><h2 id="h-evol">Dinheiro da moto ao longo do ano</h2><small>real × planejado</small></div>
           ${lineChart(plan)}
-          <div class="legend"><span><i class="dot" style="background:#C6F36B"></i>Guardado de verdade</span><span><i class="dot" style="background:#C6F36B;opacity:.5"></i>Planejado</span><span><i class="dot" style="background:#F5C35B"></i>Meta</span></div>
+          <div class="legend"><span><i class="dot" style="background:#FF6B2C"></i>Guardado de verdade</span><span><i class="dot" style="background:#F2EDE4;opacity:.4"></i>Planejado</span><span><i class="dot" style="background:#E9A23B"></i>Meta</span></div>
         </section>
 
         <section class="card" aria-labelledby="h-mes">
           <div class="card-head"><h2 id="h-mes">Sobra × gastos por mês</h2></div>
           ${barChart(plan)}
-          <div class="legend"><span><i class="dot" style="background:#2F3B36"></i>Sobra prevista</span><span><i class="dot" style="background:#FF8F6B"></i>Gasto</span><span><i class="dot" style="background:#FF6B6B"></i>Passou da sobra</span></div>
+          <div class="legend"><span><i class="dot" style="background:#2A2926"></i>Sobra prevista</span><span><i class="dot" style="background:#D8D1C4"></i>Gasto</span><span><i class="dot" style="background:#F2555A"></i>Passou da sobra</span></div>
         </section>
 
         <section class="card" aria-labelledby="h-cat">
@@ -521,7 +553,7 @@
   function saldoCard(r) {
     if (!state.contas.length) {
       return `<section class="card span-2 saldo saldo-vazio" aria-labelledby="h-saldo">
-        <div><h2 id="h-saldo">💰 Saldo nas contas</h2>
+        <div><h2 id="h-saldo">Saldo nas contas</h2>
         <p class="muted">Cadastre suas contas (banco, carteira, poupança da moto…) para ver quanto você tem no total.</p></div>
         <button class="btn btn-sm btn-in" type="button" data-conta-nova>+ Adicionar conta</button>
       </section>`;
@@ -534,17 +566,17 @@
       : folga < 0 ? { cls: "warn", txt: "Saldo abaixo do planejado para o mês" }
       : { cls: "ok", txt: "Saldo cobre o mês" };
     return `<section class="card span-2 saldo" aria-labelledby="h-saldo">
-      <div class="card-head"><h2 id="h-saldo">💰 Saldo total</h2><span class="saldo-status ${status.cls}">${status.txt}</span></div>
+      <div class="card-head"><h2 id="h-saldo">Saldo total</h2><span class="saldo-status ${status.cls}">${status.txt}</span></div>
       <div class="saldo-big mono ${total < 0 ? "neg" : ""}" data-count="${total}">${brl(total)}</div>
       <div class="saldo-bar" aria-hidden="true">${state.contas.filter((c) => c.saldo > 0).map((c, k) =>
-        `<span style="flex:${c.saldo / posit};background:${["#C6F36B", "#5ECBB9", "#F5C35B", "#8FB8FF", "#E58BD4", "#FF8F6B"][k % 6]}"></span>`).join("")}</div>
+        `<span style="flex:${c.saldo / posit};background:${CORES_CONTA[k % 6]}"></span>`).join("")}</div>
       <ul class="contas">${state.contas.map((c, k) => `<li>
         <button type="button" class="conta" data-conta="${esc(c.id)}">
-          <span class="conta-ico" style="--cor:${["#C6F36B", "#5ECBB9", "#F5C35B", "#8FB8FF", "#E58BD4", "#FF8F6B"][k % 6]}">${c.ico}</span>
+          <span class="conta-ico" style="--cor:${CORES_CONTA[k % 6]}">${ic(c.ico, 18)}</span>
           <span class="conta-info"><b>${esc(c.nome)}</b><small>atualizado ${haQuanto(c.atualizado)}</small></span>
           <span class="conta-val mono ${c.saldo < 0 ? "neg" : ""}">${brl(c.saldo)}</span>
         </button></li>`).join("")}
-        <li><button type="button" class="conta conta-add" data-conta-nova><span class="conta-ico">＋</span><span class="conta-info"><b>Adicionar conta</b><small>banco, carteira, poupança…</small></span></button></li>
+        <li><button type="button" class="conta conta-add" data-conta-nova><span class="conta-ico">${ic("plus", 18)}</span><span class="conta-info"><b>Adicionar conta</b><small>banco, carteira, poupança…</small></span></button></li>
       </ul>
     </section>`;
   }
@@ -571,13 +603,13 @@
     }
     const atrasada = nb.prox != null && !isPreYear() && nb.prox < now;
     return `<section class="card nb-card" aria-labelledby="h-nb">
-      <div class="card-head"><h2 id="h-nb">💻 Notebook</h2><span class="nb-count mono"><b>${nb.pagas}</b>/${nb.total} pagas</span></div>
+      <div class="card-head"><h2 id="h-nb">Notebook</h2><span class="nb-count mono"><b>${nb.pagas}</b>/${nb.total} pagas</span></div>
       <div class="nb-track" style="grid-template-columns:repeat(${nb.total},1fr)" role="img" aria-label="${nb.pagas} de ${nb.total} parcelas pagas">${segs.join("")}</div>
       <div class="nb-foot">
-        <div>${nb.quitado ? "🎉 <b>Notebook quitado!</b>"
+        <div>${nb.quitado ? "<b>Notebook quitado!</b>"
           : nb.prox != null ? `Próxima: <b>${nb.proxNumero}/${nb.total}</b> em ${nomeMesAno(nb.prox)}${atrasada ? ' · <span class="neg">em atraso</span>' : ""}<br><span class="muted">Falta pagar ${brl(nb.falta)}</span>`
           : `<span class="muted">As parcelas restantes ficam para depois de 2027.</span>`}</div>
-        ${nb.prox != null ? `<button class="btn btn-sm" type="button" data-nb-pay="${nb.prox}">✓ Paguei a ${nb.proxNumero}/${nb.total}</button>` : ""}
+        ${nb.prox != null ? `<button class="btn btn-sm" type="button" data-nb-pay="${nb.prox}">Paguei a ${nb.proxNumero}/${nb.total}</button>` : ""}
       </div>
     </section>`;
   }
@@ -597,7 +629,7 @@
       return `<span class="delta ${d > 0 ? "up" : "down"}">${d > 0 ? "▲" : "▼"} ${brl(Math.abs(d))}</span>`;
     };
     return `<section class="card fechamento" aria-labelledby="h-fech-${i}">
-      <div class="card-head"><h2 id="h-fech-${i}">📋 Fechamento de ${nomeMes(i).toLowerCase()}${anoMes(i) !== ANO ? " " + anoMes(i) : ""}</h2>
+      <div class="card-head"><h2 id="h-fech-${i}">Fechamento de ${nomeMes(i).toLowerCase()}${anoMes(i) !== ANO ? " " + anoMes(i) : ""}</h2>
         <span class="tag ${ok ? "done" : "bad"}">${ok ? "dentro do plano" : "passou do plano"}</span></div>
       <div class="fech-grid">
         <div><small class="muted">Gastou</small><b class="mono">${brl(r.gastoTotal)}</b>${ant ? delta(r.gastoTotal, ant.gastoTotal) : ""}</div>
@@ -606,7 +638,7 @@
         <div><small class="muted">Renda extra</small><b class="mono">${brl(r.rendaLivre + r.rendaMoto)}</b></div>
       </div>
       ${!compacto && cats.length ? `<ul class="cat-list fech-cats">${cats.sort((a, b) => b.v - a.v).map((c) => `<li><span class="dot" style="background:${c.color}"></span>${c.label}<span class="v">${brl(c.v)}</span>${delta(c.v, c.va)}</li>`).join("")}</ul>` : ""}
-      ${compacto ? `<button class="btn btn-sm" type="button" data-goto-mes="${i}" style="margin-top:12px">Ver detalhes</button>` : `${ant ? `<p class="hint">▲▼ comparado com ${nomeMes(i - 1).toLowerCase()}.</p>` : ""}<button class="btn btn-sm" type="button" data-export="${i}" style="margin-top:12px">📷 Exportar imagem do fechamento</button>`}
+      ${compacto ? `<button class="btn btn-sm" type="button" data-goto-mes="${i}" style="margin-top:12px">Ver detalhes</button>` : `${ant ? `<p class="hint">▲▼ comparado com ${nomeMes(i - 1).toLowerCase()}.</p>` : ""}<button class="btn btn-sm" type="button" data-export="${i}" style="margin-top:12px">${ic("download", 16)} Exportar imagem do fechamento</button>`}
     </section>`;
   }
 
@@ -638,8 +670,8 @@
         <div class="toolbar-actions">
           <button class="btn btn-sm btn-out" type="button" data-add="gasto">− Gasto</button>
           <button class="btn btn-sm btn-in" type="button" data-add="renda">+ Renda</button>
-          <button class="btn btn-sm" type="button" data-importar>📥 Importar imagem</button>
-          <button class="btn btn-sm" type="button" data-export="${todos ? currentMonthIndex() : i}" aria-label="Exportar imagem do mês">📷 Exportar</button>
+          <button class="btn btn-sm" type="button" data-importar>${ic("upload", 16)} Importar imagem</button>
+          <button class="btn btn-sm" type="button" data-export="${todos ? currentMonthIndex() : i}" aria-label="Exportar imagem do mês">${ic("download", 16)} Exportar</button>
         </div>
       </div>
 
@@ -674,13 +706,13 @@
   }
   function linhaExtrato(it, comApagar = true) {
     if (it.tipo === "renda") {
-      return `<li class="tx tx-in"><span class="cat-ico">💼</span>
-        <div class="info"><b>${esc(it.desc)}</b><small>Renda extra · ${it.destino === "moto" ? "🏍️ para a moto" : "livre no mês"} · ${fmtDate(it.data)}${contaById(it.contaId) ? " · " + esc(contaById(it.contaId).nome) : ""}</small></div>
+      return `<li class="tx tx-in"><span class="cat-ico">${ic("briefcase")}</span>
+        <div class="info"><b>${esc(it.desc)}</b><small>Renda extra · ${it.destino === "moto" ? "para a moto" : "livre no mês"} · ${fmtDate(it.data)}${contaById(it.contaId) ? " · " + esc(contaById(it.contaId).nome) : ""}</small></div>
         <span class="val">+${brl(it.valor)}</span>
         ${comApagar ? `<button class="icon-btn" type="button" data-del-renda="${esc(it.id)}" aria-label="Apagar ${esc(it.desc)}">${lixo}</button>` : ""}</li>`;
     }
     const c = catById(it.cat);
-    return `<li class="tx tx-out"><span class="cat-ico" style="background:${c.color}22">${c.ico}</span>
+    return `<li class="tx tx-out"><span class="cat-ico" style="--cor:${c.color}">${ic(c.ico)}</span>
       <div class="info"><b>${esc(it.desc)}</b><small>${c.label} · ${fmtDate(it.data)}${contaById(it.contaId) ? " · " + esc(contaById(it.contaId).nome) : ""}</small></div>
       <span class="val">−${brl(it.valor)}</span>
       ${comApagar ? `<button class="icon-btn" type="button" data-del="${esc(it.id)}" aria-label="Apagar ${esc(it.desc)}">${lixo}</button>` : ""}</li>`;
@@ -688,7 +720,7 @@
   function extrato(filtro, gastos, rendas, todos) {
     const its = itensExtrato(gastos, rendas, filtro);
     const fx = state.fixos.length && filtro === "tudo" && !todos
-      ? `<li class="tx tx-out fixos-line"><span class="cat-ico">📌</span><div class="info"><b>Gastos fixos</b><small>${state.fixos.map((f) => esc(f.desc)).join(", ")} · todo mês</small></div>
+      ? `<li class="tx tx-out fixos-line"><span class="cat-ico">${ic("pin")}</span><div class="info"><b>Gastos fixos</b><small>${state.fixos.map((f) => esc(f.desc)).join(", ")} · todo mês</small></div>
           <span class="val">−${brl(fixosTotal())}</span><button class="icon-btn" type="button" data-aba-go="fixos" aria-label="Ver gastos fixos">›</button></li>` : "";
     const vazio = filtro === "rendas"
       ? `<div class="empty"><b>Nenhuma renda extra</b>Fechou um link na bio ou uma identidade visual? Toque em <b style="display:inline;font-size:inherit">+ Renda</b>.</div>`
@@ -716,7 +748,7 @@
       <p class="hint" style="margin:-6px 0 10px">Entram sozinhos em todos os meses. Não precisa lançar de novo.</p>
       ${state.fixos.length ? `<ul class="list">${state.fixos.map((f) => {
         const c = catById(f.cat);
-        return `<li><span class="cat-ico" style="background:${c.color}22">${c.ico}</span>
+        return `<li><span class="cat-ico" style="--cor:${c.color}">${ic(c.ico)}</span>
           <div class="info"><b>${esc(f.desc)}</b><small>${c.label} · todo mês</small></div>
           <span class="val">${brl(f.valor)}</span>
           <button class="icon-btn" type="button" data-del-fixo="${esc(f.id)}" aria-label="Remover ${esc(f.desc)}">${lixo}</button></li>`;
@@ -724,7 +756,7 @@
       <form class="fixo-form" id="fixo-form" novalidate>
         <input class="input" name="desc" maxlength="40" placeholder="Ex.: Internet" aria-label="Nome do gasto fixo" required />
         <div class="money-input"><span>R$</span><input name="valor" inputmode="decimal" placeholder="0,00" aria-label="Valor por mês" required /></div>
-        <select class="select" name="cat" aria-label="Categoria">${CATS.map((c) => `<option value="${c.id}">${c.ico} ${c.label}</option>`).join("")}</select>
+        <select class="select" name="cat" aria-label="Categoria">${CATS.map((c) => `<option value="${c.id}">${c.label}</option>`).join("")}</select>
         <button class="btn btn-sm" type="submit">+ Adicionar fixo</button>
       </form>`;
   }
@@ -760,7 +792,7 @@
         const freela = soma(rendasDoMes(m.i, "moto"));
         return `<section class="card month ${m.i === now ? "is-now" : ""}" style="animation-delay:${m.i * 25}ms">
           <div class="month-head"><h3>${m.nome}</h3>
-            ${m.i === now ? `<span class="tag now">agora</span>` : done ? `<span class="tag done">guardado ✓</span>` : `<span class="tag">${curtoAno(m.i)}</span>`}</div>
+            ${m.i === now ? `<span class="tag now">agora</span>` : done ? `<span class="tag done">guardado</span>` : `<span class="tag">${curtoAno(m.i)}</span>`}</div>
           <div class="rows">
             <div><span class="muted">Salário</span><span class="mono">${brl(s.salario)}</span></div>
             ${m.notebook ? `<div><span class="muted">Notebook <span class="mono">${m.nbN}/${s.notebookTotal}</span></span><span class="mono">−${brl(m.notebook)}</span></div>` : ""}
@@ -771,7 +803,7 @@
             <div class="total"><span>Livre p/ o dia a dia</span><span class="mono">${brl(m.sobra - fx)}</span></div>
             ${freela ? `<div><span class="muted">+ Freela p/ moto</span><span class="mono pos">+${brl(freela)}</span></div>` : ""}
           </div>
-          ${m.notebook ? `<button type="button" class="chip nb-chip" data-nb="${m.i}" aria-pressed="${nbPago(m.i)}">${nbPago(m.i) ? `✓ Parcela ${m.nbN}/${s.notebookTotal} paga` : `💻 Marcar parcela ${m.nbN}/${s.notebookTotal} como paga`}</button>` : ""}
+          ${m.notebook ? `<button type="button" class="chip nb-chip" data-nb="${m.i}" aria-pressed="${nbPago(m.i)}">${nbPago(m.i) ? `Parcela ${m.nbN}/${s.notebookTotal} paga` : `Marcar parcela ${m.nbN}/${s.notebookTotal} como paga`}</button>` : ""}
           <div class="saved">
             <div class="money-input"><span>R$</span><input inputmode="decimal" data-real="${m.i}" value="${moneyStr(r)}" placeholder="${moneyStr(m.moto)}" aria-label="Quanto guardou em ${m.nome}"/></div>
             ${done ? `<button class="btn btn-sm" type="button" data-undo="${m.i}">Desfazer</button>`
@@ -836,7 +868,7 @@
       ${pageHead("Antes de comprar", "Simulador da moto")}
       <div class="grid sim-grid">
         <form class="card" id="sim" novalidate>
-          <div class="card-head"><h2>🏍️ A moto</h2></div>
+          <div class="card-head"><h2>A moto</h2></div>
           <div class="moto-pick" role="radiogroup" aria-label="Qual moto">
             ${Object.entries(MOTOS).map(([k, m]) => `<button type="button" role="radio" class="moto-opt" data-moto="${k}" aria-checked="${sim.modelo === k}">
               <b>${k === "outra" ? "Outra" : m.nome}</b><small>${m.preco ? "≈ " + brl(m.preco) : "preço livre"}</small></button>`).join("")}
@@ -848,7 +880,7 @@
           </div>
           <fieldset class="field"><legend>Prazo</legend>
             <div class="chips">${[12, 24, 36, 48, 60].map((p) => `<button type="button" class="chip" data-prazo="${p}" aria-pressed="${sim.prazo === p}">${p}x</button>`).join("")}</div></fieldset>
-          <div class="card-head" style="margin-top:6px"><h2>⛽ Custos para rodar</h2><small>estimativas, ajuste</small></div>
+          <div class="card-head" style="margin-top:6px"><h2>Custos para rodar</h2><small>estimativas, ajuste</small></div>
           <div class="settings-grid">
             ${f("gasolina", "Gasolina por mês", sim.gasolina)}
             ${f("manutencao", "Manutenção por mês", sim.manutencao, "R$", "Óleo, pneu, revisão…")}
@@ -875,7 +907,7 @@
           </div>
           <div class="ideal">
             <div><small class="muted">Entrada ideal (parcela até 25% do salário)</small><b class="mono">${brl(c.entradaIdeal)}</b></div>
-            ${Math.abs(c.entradaIdeal - s.meta) >= 1 ? `<button class="btn btn-sm btn-in" type="button" data-usar-meta="${c.entradaIdeal}">Usar como meta</button>` : `<span class="tag done">é a sua meta ✓</span>`}
+            ${Math.abs(c.entradaIdeal - s.meta) >= 1 ? `<button class="btn btn-sm btn-in" type="button" data-usar-meta="${c.entradaIdeal}">Usar como meta</button>` : `<span class="tag done">é a sua meta</span>`}
           </div>
         </section>
         <section class="card" style="margin-top:14px">
@@ -891,14 +923,14 @@
             <div class="total"><span>Sobra para o dia a dia</span><span class="mono ${cabe ? "" : "neg"}">${brl(c.folga)}</span></div>
           </div>
           ${bar(c.pctSal / 0.3, c.pctSal > 0.3 ? "over" : c.pctSal > 0.25 ? "warn" : "")}
-          <p class="hint">A parcela é <b>${Math.round(c.pctSal * 100)}%</b> do salário. ${c.pctSal <= 0.25 ? "Até 25% é um bom limite. 👍" : "O ideal é ficar até 25%: aumente a entrada ou o prazo."}</p>
+          <p class="hint">A parcela é <b>${Math.round(c.pctSal * 100)}%</b> do salário. ${c.pctSal <= 0.25 ? "Até 25% é um bom limite." : "O ideal é ficar até 25%: aumente a entrada ou o prazo."}</p>
         </section>`;
     };
     paint();
     out.addEventListener("click", (e) => {
       const b = e.target.closest("[data-usar-meta]"); if (!b) return;
       state.settings.meta = Number(b.dataset.usarMeta); state.sim.entrada = null; save();
-      Sfx.play("success"); toast(`Nova meta: ${brl(state.settings.meta)} 🎯`); renderMoto();
+      Sfx.play("success"); toast(`Nova meta: ${brl(state.settings.meta)}`); renderMoto();
     });
     form.querySelectorAll("[data-moto]").forEach((b) => b.addEventListener("click", () => {
       const k = b.dataset.moto;
@@ -967,23 +999,23 @@
         </form>
 
         <section class="card">
-          <div class="card-head"><h2>✨ Assistente de IA</h2><span class="tag" id="ia-status">verificando…</span></div>
+          <div class="card-head"><h2>Assistente de IA</h2><span class="tag" id="ia-status">verificando…</span></div>
           <p class="muted" style="margin-top:-6px">Analisa seus gastos, responde dúvidas e lê imagens (prints do banco, comprovantes). Precisa de internet.</p>
           <label class="field"><span>Código de acesso</span><input id="ia-token" type="password" autocomplete="off" value="${esc(state.prefs.iaToken)}" placeholder="O mesmo CONTAI_TOKEN do Vercel" /></label>
           <div class="actions"><button class="btn btn-sm" type="button" id="ia-salvar">Salvar código</button><a class="btn btn-sm btn-in" href="#assistente">Abrir assistente</a></div>
         </section>
 
         <section class="card">
-          <div class="card-head"><h2>🔊 Sons e animações</h2></div>
+          <div class="card-head"><h2>Sons e animações</h2></div>
           <label class="switch-row"><span><b>Efeitos sonoros</b><small class="muted">Moedinha ao guardar, som de conquista ao bater metas. No iPhone, o modo silencioso desliga os sons.</small></span>
             <input type="checkbox" class="switch" id="som" ${state.prefs.som ? "checked" : ""} /></label>
-          <div class="actions" style="margin-top:10px"><button class="btn btn-sm" type="button" id="som-teste">▶ Testar som</button></div>
+          <div class="actions" style="margin-top:10px"><button class="btn btn-sm" type="button" id="som-teste">Testar som</button></div>
         </section>
 
         <section class="card">
-          <div class="card-head"><h2>🔔 Lembretes</h2></div>
+          <div class="card-head"><h2>Lembretes</h2></div>
           <p class="muted" style="margin-top:-6px">O app avisa no Painel quando algo vence. Para receber o alerta no celular mesmo com o app fechado, adicione os lembretes ao calendário: dia de guardar o dinheiro da moto, parcelas do notebook, matrícula e fechamento do mês.</p>
-          <div class="actions"><button class="btn btn-sm" type="button" id="ics">📅 Adicionar ao calendário</button></div>
+          <div class="actions"><button class="btn btn-sm" type="button" id="ics">${ic("calendar", 16)} Adicionar ao calendário</button></div>
           <p class="hint">No iPhone, abra pelo Safari e toque em “Adicionar tudo”. Se mudar os dias acima, gere de novo.</p>
         </section>
 
@@ -991,8 +1023,8 @@
           <div class="card-head"><h2>Seus dados</h2></div>
           <p class="muted" style="margin-top:-6px">Tudo fica salvo só neste aparelho. Faça um backup de vez em quando para não perder nada.</p>
           <div class="actions">
-            <button class="btn btn-sm" type="button" id="exp">⬇ Exportar backup</button>
-            <label class="btn btn-sm" style="cursor:pointer">⬆ Importar backup<input type="file" accept="application/json,.json" id="imp" hidden /></label>
+            <button class="btn btn-sm" type="button" id="exp">Exportar backup</button>
+            <label class="btn btn-sm" style="cursor:pointer">Importar backup<input type="file" accept="application/json,.json" id="imp" hidden /></label>
             <button class="btn btn-sm btn-ghost-danger" type="button" id="reset">Apagar tudo</button>
           </div>
         </section>
@@ -1055,7 +1087,7 @@
   const gForm = document.getElementById("gasto-form");
   const chips = document.getElementById("cat-chips");
   let tipo = "gasto", catSel = "transporte", destino = "moto";
-  chips.innerHTML = CATS.map((c) => `<button type="button" class="chip" data-cat="${c.id}" aria-pressed="false">${c.ico} ${c.label}</button>`).join("");
+  chips.innerHTML = CATS.map((c) => `<button type="button" class="chip" data-cat="${c.id}" aria-pressed="false"><i class="dot" style="background:${c.color}"></i>${c.label}</button>`).join("");
   const press = (key, val) => dlg.querySelectorAll(`[data-${key}]`).forEach((x) =>
     x.setAttribute(key === "tipo" ? "aria-selected" : "aria-pressed", String(x.dataset[key] === val)));
   function setTipo(t) {
@@ -1080,7 +1112,7 @@
     press("cat", catSel); press("destino", destino);
     const sel = gForm.conta, campo = document.getElementById("conta-field");
     campo.hidden = !state.contas.length;
-    sel.innerHTML = state.contas.map((c) => `<option value="${esc(c.id)}">${c.ico} ${esc(c.nome)} · ${brl(c.saldo)}</option>`).join("")
+    sel.innerHTML = state.contas.map((c) => `<option value="${esc(c.id)}">${esc(c.nome)} · ${brl(c.saldo)}</option>`).join("")
       + `<option value="">Não mexer no saldo</option>`;
     setTipo(t);
     document.getElementById("gasto-error").hidden = true;
@@ -1109,7 +1141,7 @@
     save(); dlg.close();
     if (tipo === "gasto") { Sfx.play("pop"); toast(`Gasto de ${brl(valor)} anotado`); }
     else if (destino === "moto") setTimeout(() => celebrarGuardado(antes, valor, true), 60);
-    else { Sfx.play("coin"); confete(40); toast(sorteia([`+${brl(valor)} no bolso! 💼`, `Freela pago: +${brl(valor)} 💸`, `Mandou bem! +${brl(valor)}`])); }
+    else { Sfx.play("coin"); toast(sorteia([`+${brl(valor)} no bolso!`, `Freela pago: +${brl(valor)}`, `Mandou bem! +${brl(valor)}`])); }
     if (indiceDaData(data) >= 0) filtroMes = String(indiceDaData(data));
     aba = "tudo";
     render();
@@ -1119,8 +1151,8 @@
   /* ---------- Diálogo de conta ---------- */
   const cDlg = document.getElementById("conta-dialog");
   const cForm = document.getElementById("conta-form");
-  let contaEditando = null, icoSel = "🏦";
-  cForm.querySelector("#ico-chips").innerHTML = ICONES_CONTA.map((i) => `<button type="button" class="chip ico-chip" data-ico="${i}" aria-pressed="false">${i}</button>`).join("");
+  let contaEditando = null, icoSel = "bank";
+  cForm.querySelector("#ico-chips").innerHTML = ICONES_CONTA.map((i) => `<button type="button" class="chip ico-chip" data-ico="${i}" aria-pressed="false" aria-label="${i}">${ic(i, 20)}</button>`).join("");
   const marcaIco = () => cForm.querySelectorAll("[data-ico]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.ico === icoSel)));
   cForm.querySelector("#ico-chips").addEventListener("click", (e) => { const b = e.target.closest("[data-ico]"); if (!b) return; icoSel = b.dataset.ico; marcaIco(); Sfx.play("tap"); });
   function openConta(id) {
@@ -1129,7 +1161,7 @@
     cForm.reset();
     cForm.nome.value = c ? c.nome : "";
     cForm.saldo.value = c ? moneyStr(c.saldo) : "";
-    icoSel = c ? c.ico : "🏦"; marcaIco();
+    icoSel = c ? c.ico : "bank"; marcaIco();
     cDlg.querySelector("#conta-title").textContent = c ? "Editar conta" : "Nova conta";
     cDlg.querySelector("#conta-del").hidden = !c;
     cDlg.querySelector("#conta-hint").textContent = c ? `Atualizado ${haQuanto(c.atualizado)}. Ajuste o saldo para ficar igual ao do app do banco.` : "Coloque o saldo que aparece hoje no app do banco ou o dinheiro que tem na carteira.";
@@ -1159,7 +1191,7 @@
     const c = contaEditando ? contaById(contaEditando) : null;
     if (c) Object.assign(c, { nome, saldo, ico: icoSel, atualizado: todayISO() });
     else state.contas.push({ id: uid(), nome, saldo, ico: icoSel, atualizado: todayISO() });
-    save(); cDlg.close(); Sfx.play("coin"); toast(c ? "Saldo atualizado" : `${nome} adicionada 💰`); render();
+    save(); cDlg.close(); Sfx.play("coin"); toast(c ? "Saldo atualizado" : `${nome} adicionada`); render();
   });
   cDlg.querySelector("#conta-del").addEventListener("click", () => {
     const c = contaById(contaEditando); if (!c) return;
@@ -1173,7 +1205,7 @@
   async function exportarImagem(k, botao) {
     if (botao) { botao.disabled = true; botao.dataset.txt = botao.textContent; botao.textContent = "Gerando…"; }
     try {
-      try { await Promise.all(["800 40px 'Bricolage Grotesque'", "500 20px 'DM Sans'", "600 20px 'JetBrains Mono'"].map((f) => document.fonts.load(f))); } catch { /* usa fonte do sistema */ }
+      try { await Promise.all(["400 40px 'Instrument Serif'", "500 20px 'Geist'", "500 20px 'Geist Mono'"].map((f) => document.fonts.load(f))); } catch { /* usa fonte do sistema */ }
       const cv = desenharResumo(k);
       const blob = await new Promise((res) => cv.toBlob(res, "image/png"));
       const nome = `contai-${monthPrefix(k)}.png`;
@@ -1182,7 +1214,7 @@
         try { await navigator.share({ files: [file], title: `ContAi · ${nomeMesAno(k)}` }); Sfx.play("coin"); return; }
         catch (e) { if (e && e.name === "AbortError") return; }
       }
-      baixar(nome, blob, "image/png"); Sfx.play("coin"); toast("Imagem salva 📷");
+      baixar(nome, blob, "image/png"); Sfx.play("coin"); toast("Imagem salva");
     } catch { Sfx.play("erro"); toast("Não consegui gerar a imagem"); }
     finally { if (botao) { botao.disabled = false; botao.textContent = botao.dataset.txt; } }
   }
@@ -1190,8 +1222,8 @@
     const W = 1080, H = 1350, cv = document.createElement("canvas");
     cv.width = W; cv.height = H;
     const g = cv.getContext("2d");
-    const F = { d: "'Bricolage Grotesque', system-ui, sans-serif", b: "'DM Sans', system-ui, sans-serif", m: "'JetBrains Mono', ui-monospace, monospace" };
-    const C = { bg: "#0E1311", card: "#161D1A", line: "#2A3530", txt: "#EEF3EF", mut: "#93A39A", acc: "#C6F36B", coral: "#FF8F6B", teal: "#5ECBB9", amber: "#F5C35B", neg: "#FF6B6B" };
+    const F = { d: "'Instrument Serif', Georgia, serif", b: "'Geist', system-ui, sans-serif", m: "'Geist Mono', ui-monospace, monospace" };
+    const C = { bg: "#0F0F0E", card: "#181816", line: "#2B2A27", txt: "#F2EDE4", mut: "#8F8A80", acc: "#FF6B2C", coral: "#D8D1C4", teal: "#7FB8A4", amber: "#E9A23B", neg: "#F2555A" };
     const rr = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
     const card = (x, y, w, h) => { rr(x, y, w, h, 28); g.fillStyle = C.card; g.fill(); g.strokeStyle = C.line; g.lineWidth = 2; g.stroke(); };
     const text = (t, x, y, font, cor, al = "left") => { g.font = font; g.fillStyle = cor; g.textAlign = al; g.fillText(t, x, y); };
@@ -1205,23 +1237,23 @@
     g.fillStyle = grad; g.fillRect(0, 0, W, H);
     // Cabeçalho
     if (logoImg.complete && logoImg.naturalWidth) g.drawImage(logoImg, 72, 72, 64, 64);
-    else { rr(72, 72, 64, 64, 18); g.fillStyle = C.acc; g.fill(); text("C", 104, 117, `800 38px ${F.d}`, "#172005", "center"); }
-    text("Cont", 156, 118, `800 40px ${F.d}`, C.txt); const wc = g.measureText("Cont").width;
-    text("Ai", 156 + wc, 118, `800 40px ${F.d}`, C.acc);
+    else { rr(72, 72, 64, 64, 18); g.fillStyle = C.acc; g.fill(); text("C", 104, 117, `800 38px ${F.d}`, "#1A0D05", "center"); }
+    text("Cont", 152, 118, `400 52px ${F.d}`, C.txt); const wc = g.measureText("Cont").width;
+    text("Ai", 152 + wc, 118, `italic 400 52px ${F.d}`, C.acc);
     text(`RESUMO DE ${nomeMesAno(k).toUpperCase()}`, 72, 210, `600 24px ${F.m}`, C.mut);
-    text(r.disponivel >= 0 ? "Mês dentro do plano ✓" : "Mês acima do plano", 72, 268, `800 52px ${F.d}`, r.disponivel >= 0 ? C.acc : C.neg);
+    text(r.disponivel >= 0 ? "Mês dentro do plano" : "Mês acima do plano", 72, 272, `400 64px ${F.d}`, r.disponivel >= 0 ? C.acc : C.neg);
     // Três números
     const boxes = [["ENTROU", `+${brl(entrou)}`, C.acc], ["SAIU", `−${brl(r.gastoTotal)}`, C.coral], [r.disponivel >= 0 ? "SOBROU" : "FALTOU", brl(Math.abs(r.disponivel)), r.disponivel >= 0 ? C.txt : C.neg]];
     const bw = (W - 144 - 32) / 3;
     boxes.forEach(([l, v, cor], j) => {
       const x = 72 + j * (bw + 16); card(x, 310, bw, 150);
       text(l, x + 28, 362, `600 20px ${F.m}`, C.mut);
-      let size = 40; g.font = `600 ${size}px ${F.m}`; while (g.measureText(v).width > bw - 56 && size > 22) { size -= 2; g.font = `600 ${size}px ${F.m}`; }
-      text(v, x + 28, 422, `600 ${size}px ${F.m}`, cor);
+      let size = 52; g.font = `400 ${size}px ${F.d}`; while (g.measureText(v).width > bw - 56 && size > 26) { size -= 2; g.font = `400 ${size}px ${F.d}`; }
+      text(v, x + 28, 428, `400 ${size}px ${F.d}`, cor);
     });
     // Categorias
     card(72, 490, W - 144, 360);
-    text("Gastos por categoria", 104, 548, `700 30px ${F.d}`, C.txt);
+    text("Gastos por categoria", 104, 550, `400 36px ${F.d}`, C.txt);
     const cats = CATS.map((c) => ({ ...c, v: soma(gastosDoMes(k).filter((x) => x.cat === c.id)) + soma(state.fixos.filter((f) => f.cat === c.id)) }))
       .filter((c) => c.v).sort((a, b) => b.v - a.v).slice(0, 5);
     const maxV = Math.max(1, ...cats.map((c) => c.v));
@@ -1229,13 +1261,13 @@
     cats.forEach((c, j) => {
       const y = 600 + j * 50;
       text(c.label, 104, y + 8, `500 24px ${F.b}`, C.txt);
-      rr(380, y - 12, 440, 22, 11); g.fillStyle = "#1E2723"; g.fill();
+      rr(380, y - 12, 440, 22, 11); g.fillStyle = "#22211E"; g.fill();
       rr(380, y - 12, Math.max(22, 440 * (c.v / maxV)), 22, 11); g.fillStyle = c.color; g.fill();
       text(brl(c.v), W - 104, y + 8, `600 24px ${F.m}`, C.txt, "right");
     });
     // Lançamentos
     card(72, 880, W - 144, 250);
-    text("Lançamentos do mês", 104, 938, `700 30px ${F.d}`, C.txt);
+    text("Lançamentos do mês", 104, 940, `400 36px ${F.d}`, C.txt);
     const its = itensExtrato(gastosDoMes(k), rendasDoMes(k)).slice(0, 4);
     if (!its.length) text("Nada lançado ainda.", 104, 1000, `500 26px ${F.b}`, C.mut);
     its.forEach((it, j) => {
@@ -1246,9 +1278,9 @@
     });
     // Meta da moto + saldo
     const guard = totalGuardado(), meta = state.settings.meta, pct = meta ? Math.min(1, guard / meta) : 0;
-    text(`🏍️ Entrada da ${nomeMoto()}`, 72, 1192, `700 28px ${F.d}`, C.txt);
+    text(`Entrada da ${nomeMoto()}`, 72, 1194, `400 34px ${F.d}`, C.txt);
     text(`${brl(guard)} de ${brl(meta)} · ${Math.round(pct * 100)}%`, W - 72, 1192, `600 24px ${F.m}`, C.acc, "right");
-    rr(72, 1212, W - 144, 26, 13); g.fillStyle = "#1E2723"; g.fill();
+    rr(72, 1212, W - 144, 26, 13); g.fillStyle = "#22211E"; g.fill();
     rr(72, 1212, Math.max(26, (W - 144) * pct), 26, 13); g.fillStyle = C.acc; g.fill();
     if (state.contas.length) text(`Saldo nas contas: ${brl(saldoTotal())}`, 72, 1290, `500 24px ${F.b}`, C.mut);
     text("feito com ContAi", W - 72, 1290, `500 22px ${F.b}`, C.mut, "right");
@@ -1273,22 +1305,22 @@
     const meses = s.motoMes ? Math.ceil(faltam / s.motoMes) : 0;
     const seq = sequenciaGuardando();
     const out = [];
-    if (faltam <= 0) out.push({ e: "🏆", t: "Meta batida!", m: `A entrada da ${moto} está pronta. Agora é escolher a moto com calma e conferir a documentação.` });
-    if (seq >= 2) out.push({ e: "🔥", t: `${seq} meses seguidos guardando`, m: "Constância vence tudo. Não quebra a sequência!" });
-    if (pct >= 0.75 && faltam > 0) out.push({ e: "🏁", t: "Reta final!", m: `Faltam só ${brl(faltam)}. A ${moto} já está quase na garagem.` });
-    else if (pct >= 0.5 && faltam > 0) out.push({ e: "⚡", t: "Mais da metade!", m: `Você já passou dos 50%. Faltam ${brl(faltam)} para a entrada.` });
-    else if (pct >= 0.25 && faltam > 0) out.push({ e: "🚀", t: "Um quarto do caminho", m: "O começo é a parte mais difícil, e você já passou por ela." });
-    if (adiantou) out.push({ e: "💼", t: "Freela vale ouro", m: `Seus trabalhos extras adiantaram a moto em ${plural(adiantou, "mês", "meses")}. Cada cliente novo conta!` });
-    if (faltam > 0 && meses > 0) out.push({ e: "🏍️", t: `${plural(meses, "mês", "meses")} para a ${moto}`, m: `Guardando ${brl(s.motoMes)} por mês, a entrada fica pronta em ${nomeMeta(idxMeta).toLowerCase()}.` });
-    if (sem.limite > 0 && sem.resta >= 0 && sem.gasto > 0) out.push({ e: "✅", t: "Semana sob controle", m: `Ainda dá para gastar ${brl(sem.resta)} até domingo sem sair do plano.` });
-    if (sem.resta < 0) out.push({ e: "🧭", t: "Semana apertada", m: "Passou um pouco do limite. Segurar os gastos nos próximos dias já resolve." });
-    if (nb.quitado) out.push({ e: "💻", t: "Notebook quitado!", m: `São ${brl(s.notebook)} a mais livres todo mês. Que tal mandar parte para a moto?` });
-    else if (nb.total && nb.pagas / nb.total >= 0.5) out.push({ e: "💻", t: `Notebook: ${nb.pagas}/${nb.total}`, m: "Mais da metade paga. Logo essa parcela vira dinheiro livre." });
-    if (isPreYear()) out.push({ e: "🌱", t: "Começa em dezembro", m: `O plano já começa em dezembro: separe os primeiros ${brl(s.motoMes)} e toque em Guardei.` });
+    if (faltam <= 0) out.push({ k: "Conquista", t: "Meta batida!", m: `A entrada da ${moto} está pronta. Agora é escolher a moto com calma e conferir a documentação.` });
+    if (seq >= 2) out.push({ k: "Sequência", t: `${seq} meses seguidos guardando`, m: "Constância vence tudo. Não quebra a sequência!" });
+    if (pct >= 0.75 && faltam > 0) out.push({ k: "Meta", t: "Reta final!", m: `Faltam só ${brl(faltam)}. A ${moto} já está quase na garagem.` });
+    else if (pct >= 0.5 && faltam > 0) out.push({ k: "Meta", t: "Mais da metade!", m: `Você já passou dos 50%. Faltam ${brl(faltam)} para a entrada.` });
+    else if (pct >= 0.25 && faltam > 0) out.push({ k: "Meta", t: "Um quarto do caminho", m: "O começo é a parte mais difícil, e você já passou por ela." });
+    if (adiantou) out.push({ k: "Renda extra", t: "Freela vale ouro", m: `Seus trabalhos extras adiantaram a moto em ${plural(adiantou, "mês", "meses")}. Cada cliente novo conta!` });
+    if (faltam > 0 && meses > 0) out.push({ k: "Meta", t: `${plural(meses, "mês", "meses")} para a ${moto}`, m: `Guardando ${brl(s.motoMes)} por mês, a entrada fica pronta em ${nomeMeta(idxMeta).toLowerCase()}.` });
+    if (sem.limite > 0 && sem.resta >= 0 && sem.gasto > 0) out.push({ k: "Semana", t: "Semana sob controle", m: `Ainda dá para gastar ${brl(sem.resta)} até domingo sem sair do plano.` });
+    if (sem.resta < 0) out.push({ k: "Semana", t: "Semana apertada", m: "Passou um pouco do limite. Segurar os gastos nos próximos dias já resolve." });
+    if (nb.quitado) out.push({ k: "Notebook", t: "Notebook quitado!", m: `São ${brl(s.notebook)} a mais livres todo mês. Que tal mandar parte para a moto?` });
+    else if (nb.total && nb.pagas / nb.total >= 0.5) out.push({ k: "Notebook", t: `Notebook: ${nb.pagas}/${nb.total}`, m: "Mais da metade paga. Logo essa parcela vira dinheiro livre." });
+    if (isPreYear()) out.push({ k: "Começo", t: "Começa em dezembro", m: `O plano já começa em dezembro: separe os primeiros ${brl(s.motoMes)} e toque em Guardei.` });
     out.push(sorteia([
-      { e: "💪", t: "Um mês de cada vez", m: "Disciplina hoje, moto na garagem amanhã." },
-      { e: "🧠", t: "Dica do dia", m: "Antes de comprar algo, espere 24h. Se ainda quiser, compre sem culpa." },
-      { e: "🎯", t: "Foco no objetivo", m: `Cada ${brl(50)} não gasto é um passo a mais até a ${moto}.` },
+      { k: "Lembrete", t: "Um mês de cada vez", m: "Disciplina hoje, moto na garagem amanhã." },
+      { k: "Dica", t: "Dica do dia", m: "Antes de comprar algo, espere 24h. Se ainda quiser, compre sem culpa." },
+      { k: "Foco", t: "Foco no objetivo", m: `Cada ${brl(50)} não gasto é um passo a mais até a ${moto}.` },
     ]));
     return out;
   }
@@ -1297,9 +1329,9 @@
     if (incentivoIdx == null) incentivoIdx = new Date().getDate() % lista.length;
     const m = lista[incentivoIdx % lista.length];
     return `<section class="incentivo" aria-live="polite">
-      <span class="inc-emoji" aria-hidden="true">${m.e}</span>
+      <span class="inc-kicker">${esc(m.k || "Para você")}</span>
       <div class="inc-txt"><b>${esc(m.t)}</b><span>${esc(m.m)}</span></div>
-      ${lista.length > 1 ? `<button class="icon-btn inc-next" type="button" aria-label="Outra mensagem" onclick="this.dispatchEvent(new CustomEvent('proxima', { bubbles: true }))">↻</button>` : ""}
+      ${lista.length > 1 ? `<button class="icon-btn inc-next" type="button" aria-label="Outra mensagem" onclick="this.dispatchEvent(new CustomEvent('proxima', { bubbles: true }))">${ic("refresh")}</button>` : ""}
     </section>`;
   }
   view.addEventListener("proxima", () => {
@@ -1313,21 +1345,21 @@
     const depois = totalGuardado(), meta = state.settings.meta;
     if (antes < meta && depois >= meta) {
       Sfx.play("success"); confete(160);
-      toast(`🏆 Meta batida! Entrada da ${nomeMoto()} pronta!`);
+      toast(`Meta batida! Entrada da ${nomeMoto()} pronta!`);
       return;
     }
     const marcos = [0.75, 0.5, 0.25].find((m) => antes / meta < m && depois / meta >= m); // o maior marco cruzado
-    Sfx.play("coin"); confete(marcos ? 110 : 50);
-    if (marcos) toast(`🎉 ${Math.round(marcos * 100)}% da meta! Continua assim!`);
+    Sfx.play("coin"); if (marcos) confete(90);
+    if (marcos) toast(`${Math.round(marcos * 100)}% da meta! Continua assim!`);
     else toast(sorteia(freela
-      ? [`+${brl(valor)} direto para a moto! 🏍️`, `Freela virou moto: +${brl(valor)} 🚀`]
-      : [`Boa! ${brl(valor)} guardados 💪`, `Mais ${brl(valor)} perto da ${nomeMoto()} 🏍️`, `Disciplina é tudo! +${brl(valor)} 🔥`]));
+      ? [`+${brl(valor)} direto para a moto!`, `Freela virou moto: +${brl(valor)}`]
+      : [`Boa! ${brl(valor)} guardados`, `Mais ${brl(valor)} perto da ${nomeMoto()}`, `Disciplina é tudo! +${brl(valor)}`]));
   }
   function celebrarParcela(i) {
     const st = nbStatus(state.settings);
-    if (st.quitado) { Sfx.play("success"); confete(140); toast("💻 Notebook quitado! Parabéns!"); return; }
-    Sfx.play("coin"); confete(35);
-    toast(sorteia([`Parcela ${nbNumero(state.settings, i)}/${st.total} paga ✓`, `Uma a menos! ${st.pagas}/${st.total} pagas 💻`]));
+    if (st.quitado) { Sfx.play("success"); confete(140); toast("Notebook quitado! Parabéns!"); return; }
+    Sfx.play("coin");
+    toast(sorteia([`Parcela ${nbNumero(state.settings, i)}/${st.total} paga`, `Uma a menos! ${st.pagas}/${st.total} pagas`]));
   }
 
   /* ---------- Sons (sintetizados, sem arquivos) ---------- */
@@ -1377,7 +1409,7 @@
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
     const g = cv.getContext("2d"); g.scale(dpr, dpr);
-    const cores = ["#C6F36B", "#F5C35B", "#5ECBB9", "#FF8F6B", "#8FB8FF", "#E58BD4"];
+    const cores = ["#FF6B2C", "#E9A23B", "#7FB8A4", "#D8D1C4", "#8C9EFF", "#D98BB0"];
     const ps = Array.from({ length: qtd }, () => ({
       x: innerWidth / 2 + (Math.random() - 0.5) * 120, y: innerHeight * 0.35,
       vx: (Math.random() - 0.5) * 11, vy: -Math.random() * 11 - 4, r: Math.random() * 6 + 4,
@@ -1592,14 +1624,14 @@
     const TIPOS = [["gasto", "Gasto"], ["renda", "Renda extra"], ["guardado", "Guardado p/ moto"], ["saldo", "Saldo de conta"]];
 
     function quadro(conteudo) {
-      dlgI.innerHTML = `<div class="sheet-body"><header class="sheet-head"><h2>📥 Importar imagem</h2>
-        <button type="button" class="icon-btn" data-close aria-label="Fechar">✕</button></header>${conteudo}</div>`;
+      dlgI.innerHTML = `<div class="sheet-body"><header class="sheet-head"><h2>${ic("upload", 16)} Importar imagem</h2>
+        <button type="button" class="icon-btn" data-close aria-label="Fechar"></button></header>${conteudo}</div>`;
       dlgI.querySelector("[data-close]").onclick = () => dlgI.close();
       if (!dlgI.open) (dlgI.showModal ? dlgI.showModal() : dlgI.setAttribute("open", ""));
     }
     function inicio() {
       quadro(`<p class="muted" style="margin-top:-6px">Envie um print do app do banco, um extrato, comprovante de Pix ou nota fiscal. O ContAi encontra os valores para você revisar antes de salvar.</p>
-        <div class="import-drop"><span>🖼️</span><b>Escolher imagem</b><small>da galeria ou tirar uma foto</small></div>
+        <div class="import-drop"><span class="drop-ic">${ic("upload", 30)}</span><b>Escolher imagem</b><small>da galeria ou tirar uma foto</small></div>
         <label class="field" style="margin-top:12px"><span>Dica para a leitura (opcional)</span><input id="imp-dica" maxlength="120" placeholder="Ex.: é o extrato do Nubank de dezembro" /></label>`);
       dlgI.querySelector(".import-drop").onclick = async () => { const f = await escolherArquivo(); if (f) ler(f, dlgI.querySelector("#imp-dica").value.trim()); };
     }
@@ -1629,7 +1661,7 @@
           </div>
           <input class="input" data-f="descricao" maxlength="60" value="${esc(it.descricao)}" aria-label="Descrição" placeholder="Descrição" />
           <div class="imp-row">
-            ${it.tipo === "saldo" ? `<select data-f="conta" aria-label="Conta">${contasOpt}<option value="" ${!it.conta ? "selected" : ""}>➕ Criar conta nova</option></select>`
+            ${it.tipo === "saldo" ? `<select data-f="conta" aria-label="Conta">${contasOpt}<option value="" ${!it.conta ? "selected" : ""}>+ Criar conta nova</option></select>`
               : `<input class="input" type="date" data-f="data" value="${it.data}" aria-label="Data" />`}
             ${it.tipo === "gasto" ? `<select data-f="categoria" aria-label="Categoria">${CATS.map((c) => `<option value="${c.id}" ${it.categoria === c.id ? "selected" : ""}>${c.ico} ${c.label}</option>`).join("")}</select>`
               : it.tipo === "renda" && state.contas.length ? `<select data-f="conta" aria-label="Conta"><option value="">Sem conta</option>${contasOpt}</select>` : ""}
@@ -1638,7 +1670,7 @@
     }
     function revisar(r) {
       const n = itens.filter((i) => i.ok).length;
-      quadro(`${r.observacao ? `<p class="imp-obs">✨ ${esc(r.observacao)}</p>` : ""}
+      quadro(`${r.observacao ? `<p class="imp-obs">${esc(r.observacao)}</p>` : ""}
         <p class="hint" style="margin:-4px 0 10px">Lido ${r.fonte === "IA" ? "pela IA" : "no aparelho (OCR)"}. Confira os valores e o tipo de cada item antes de salvar.</p>
         ${itens.length ? `<ul class="imp-list">${itens.map(linha).join("")}</ul>`
           : `<div class="empty"><b>Nenhum valor encontrado</b>Tente uma imagem mais nítida ou adicione manualmente.</div>`}
@@ -1676,13 +1708,13 @@
         } else if (i.tipo === "saldo") {
           const c = contaById(i.conta);
           if (c) Object.assign(c, { saldo: i.valor, atualizado: todayISO() });
-          else state.contas.push({ id: uid(), nome: desc.slice(0, 30), ico: "🏦", saldo: i.valor, atualizado: todayISO() });
+          else state.contas.push({ id: uid(), nome: desc.slice(0, 30), ico: "bank", saldo: i.valor, atualizado: todayISO() });
         }
         n++;
       }
       save(); dlgI.close();
       if (totalGuardado() > antes) celebrarGuardado(antes, totalGuardado() - antes);
-      else { Sfx.play("coin"); confete(50); toast(`${plural(n, "item importado", "itens importados")} 📥`); }
+      else { Sfx.play("coin"); toast(plural(n, "item importado", "itens importados")); }
       render();
     }
     /** Só lê (sem tela de revisão): usado para preencher o saldo de uma conta */
@@ -1715,17 +1747,17 @@
   let enviando = false;
   async function renderAssistente() {
     view.innerHTML = `
-      ${pageHead("Pergunte sobre o seu dinheiro", 'Assistente <span class="ai">IA</span>')}
+      ${pageHead("Pergunte sobre o seu dinheiro", "Assistente")}
       <div class="chat-wrap">
         <div id="ia-aviso"></div>
         <div class="chat" id="chat" aria-live="polite">
-          ${chat.length ? chat.map((m) => bolha(m)).join("") : `<div class="chat-vazio"><span>✨</span><b>Oi! Eu analiso seus gastos, sua meta da moto e leio imagens.</b><small>Escolha uma sugestão ou escreva sua pergunta.</small></div>`}
+          ${chat.length ? chat.map((m) => bolha(m)).join("") : `<div class="chat-vazio"><span class="chat-vazio-ic">${ic("chat", 28)}</span><b>Oi! Eu analiso seus gastos, sua meta da moto e leio imagens.</b><small>Escolha uma sugestão ou escreva sua pergunta.</small></div>`}
         </div>
         <div class="chips sugestoes">${SUGESTOES.map((t) => `<button type="button" class="chip" data-sug="${esc(t)}">${esc(t)}</button>`).join("")}</div>
         <form class="chat-form" id="chat-form">
-          <button type="button" class="icon-btn" id="chat-img" aria-label="Enviar imagem para importar">📎</button>
+          <button type="button" class="icon-btn" id="chat-img" aria-label="Enviar imagem para importar">${ic("image", 20)}</button>
           <textarea id="chat-txt" rows="1" maxlength="1000" placeholder="Pergunte algo…" aria-label="Mensagem"></textarea>
-          <button type="submit" class="btn btn-sm btn-primary chat-send" aria-label="Enviar">➤</button>
+          <button type="submit" class="btn btn-sm btn-primary chat-send" aria-label="Enviar">${ic("send", 18)}</button>
         </form>
         ${chat.length ? `<button type="button" class="link-more" id="chat-limpar" style="background:none;border:0;cursor:pointer">Limpar conversa</button>` : ""}
       </div>`;
@@ -1741,7 +1773,7 @@
     if (limpar) limpar.addEventListener("click", () => { chat = []; salvaChat(); renderAssistente(); });
     const st = await IA.status();
     if (!st.ok && location.hash === "#assistente") {
-      view.querySelector("#ia-aviso").innerHTML = `<div class="reminder ${st.motivo === "falta o código" ? "aviso" : "atraso"}"><span class="r-ico">⚙️</span><span class="r-txt">${
+      view.querySelector("#ia-aviso").innerHTML = `<div class="reminder ${st.motivo === "falta o código" ? "aviso" : "atraso"}"><span class="r-ico">${ic("alert")}</span><span class="r-txt">${
         st.motivo === "não configurado" ? "O assistente ainda não foi ligado no Vercel. Veja o passo a passo no README do projeto."
         : st.motivo === "falta o código" ? "Coloque o código de acesso em Ajustes para usar o assistente."
         : "Sem conexão com o assistente agora. A importação de imagens continua funcionando no aparelho."}</span>${st.motivo === "falta o código" ? `<a class="btn btn-sm" href="#ajustes">Ajustes</a>` : ""}</div>`;
@@ -1764,7 +1796,7 @@
       const r = await IA.chamar({ modo: "chat", mensagens: chat.slice(-12), contexto: contextoIA() });
       chat.push({ role: "assistant", content: r.texto || "…" }); Sfx.play("tap");
     } catch (e) {
-      chat.push({ role: "assistant", content: `⚠️ ${e.message}` }); Sfx.play("erro");
+      chat.push({ role: "assistant", content: `${e.message}` }); Sfx.play("erro");
     }
     salvaChat(); enviando = false;
     if (location.hash === "#assistente") renderAssistente();
