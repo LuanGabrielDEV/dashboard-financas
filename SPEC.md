@@ -17,6 +17,9 @@ type State = {
     matricula: number; matriculaMeses: number[];                  // 0 = jan
     motoMes: number; meta: number; inicial: number;
   };
+  rendas: { id: string; data: string; desc: string; valor: number; destino: "moto" | "livre" }[];
+  fixos: { id: string; desc: string; valor: number; cat: string }[];       // padrão: Celular R$ 35
+  sim: { preco; entrada|null; juros; prazo; gasolina; ipva; seguro; manutencao };
   real: Record<number /*mês 0-11*/, { moto?: number; nb?: true }>;          // quanto foi guardado de fato
   gastos: { id: string; data: string /*YYYY-MM-DD*/; desc: string; cat: string; valor: number }[];
 };
@@ -30,7 +33,7 @@ type State = {
 - Previsão da meta: soma o inicial + o real guardado (quando marcado) ou o planejado, mês a mês.
 
 ## Telas
-Painel · Gastos · Plano · Ajustes (navegação inferior no celular, lateral no desktop).
+Painel · Gastos (gastos, renda extra, fixos, fechamento) · Plano · Moto (simulador) · Ajustes (inclui lembretes .ics) (navegação inferior no celular, lateral no desktop).
 
 ## Critérios de aceite
 1. Com os valores padrão, a previsão da meta mostra **Agosto/2027** e a sobra mensal R$ 515.

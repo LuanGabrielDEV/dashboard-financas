@@ -1,5 +1,5 @@
 /* Service worker: app funciona offline depois da primeira visita */
-const VERSION = "plano2027-v2";
+const VERSION = "plano2027-v3";
 const SHELL = ["/", "/index.html", "/styles.css", "/app.js", "/manifest.webmanifest", "/icons/icon.svg", "/icons/icon-192.png", "/icons/icon-512.png"];
 
 self.addEventListener("install", (e) => {

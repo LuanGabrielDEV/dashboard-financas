@@ -36,6 +36,10 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5zM5 9h14M9 4v16"/></svg>
         <span>Plano</span>
       </a>
+      <a href="#moto" class="nav-link" data-view="moto">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="16.5" r="3.5"/><circle cx="18.5" cy="16.5" r="3.5"/><path d="M5.5 16.5 10 9h5l3.5 7.5M8 9h3M15 9l-1.5-3H16"/></svg>
+        <span>Moto</span>
+      </a>
       <a href="#ajustes" class="nav-link" data-view="ajustes">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M4.9 4.9 7 7m10 10 2.1 2.1M4.9 19.1 7 17m10-10 2.1-2.1"/></svg>
         <span>Ajustes</span>
@@ -52,9 +56,13 @@
   <dialog id="gasto-dialog" class="sheet">
     <form method="dialog" id="gasto-form" class="sheet-body" novalidate>
       <header class="sheet-head">
-        <h2>Novo gasto</h2>
+        <h2 id="dlg-title">Novo gasto</h2>
         <button type="button" class="icon-btn" data-close aria-label="Fechar">✕</button>
       </header>
+      <div class="seg" role="tablist" aria-label="Tipo">
+        <button type="button" role="tab" data-tipo="gasto" aria-selected="true">Gasto</button>
+        <button type="button" role="tab" data-tipo="renda" aria-selected="false">Renda extra</button>
+      </div>
       <label class="field">
         <span>Valor</span>
         <div class="money-input"><span>R$</span><input name="valor" inputmode="decimal" autocomplete="off" placeholder="0,00" required /></div>
@@ -63,16 +71,23 @@
         <span>Descrição</span>
         <input name="desc" maxlength="60" placeholder="Ex.: Passagem do ônibus" required />
       </label>
-      <fieldset class="field">
+      <fieldset class="field" id="cat-field">
         <legend>Categoria</legend>
         <div class="chips" id="cat-chips"></div>
+      </fieldset>
+      <fieldset class="field" id="destino-field" hidden>
+        <legend>Para onde vai esse dinheiro?</legend>
+        <div class="chips">
+          <button type="button" class="chip" data-destino="moto" aria-pressed="true">🏍️ Para a moto</button>
+          <button type="button" class="chip" data-destino="livre" aria-pressed="false">💸 Fica livre no mês</button>
+        </div>
       </fieldset>
       <label class="field">
         <span>Data</span>
         <input name="data" type="date" required />
       </label>
       <p class="form-error" id="gasto-error" role="alert" hidden></p>
-      <button class="btn btn-primary" type="submit">Salvar gasto</button>
+      <button class="btn btn-primary" type="submit" id="dlg-submit">Salvar gasto</button>
     </form>
   </dialog>
 
