@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=13" />
+  <link rel="stylesheet" href="/styles.css?v=14" />
 </head>
 <body>
   <div class="app">
@@ -32,7 +32,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
         <span>Gastos</span>
       </a>
-      <button class="nav-add" id="fab" type="button" aria-label="Lançar gasto ou renda extra">
+      <button class="nav-add" id="fab" type="button" aria-label="Lançar gasto, entrada ou conta a pagar">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
         <span>Lançar</span>
       </button>
@@ -66,7 +66,7 @@
       </header>
       <div class="seg" role="tablist" aria-label="Tipo">
         <button type="button" role="tab" data-tipo="gasto" aria-selected="true">Gasto</button>
-        <button type="button" role="tab" data-tipo="renda" aria-selected="false">Renda extra</button>
+        <button type="button" role="tab" data-tipo="renda" aria-selected="false">Entrada</button>
         <button type="button" role="tab" data-tipo="apagar" aria-selected="false">A pagar</button>
       </div>
       <label class="field">
@@ -81,11 +81,16 @@
         <legend>Categoria</legend>
         <div class="chips" id="cat-chips"></div>
       </fieldset>
+      <fieldset class="field" id="origem-field" hidden>
+        <legend>De onde veio</legend>
+        <div class="chips" id="origem-chips"></div>
+      </fieldset>
       <fieldset class="field" id="destino-field" hidden>
         <legend>Para onde vai esse dinheiro?</legend>
         <div class="chips">
           <button type="button" class="chip" data-destino="moto" aria-pressed="true">Para a moto</button>
-          <button type="button" class="chip" data-destino="livre" aria-pressed="false">Fica livre no mês</button>
+          <button type="button" class="chip" data-destino="livre" aria-pressed="false">Livre para gastar no mês</button>
+          <button type="button" class="chip" data-destino="reserva" aria-pressed="false">Só guardar na conta</button>
         </div>
       </fieldset>
       <label class="field" id="conta-field" hidden>
@@ -127,12 +132,13 @@
       </fieldset>
       <p class="form-error" id="conta-error" role="alert" hidden></p>
       <button class="btn btn-primary" type="submit">Salvar conta</button>
+      <button class="btn" type="button" id="conta-colocar" style="width:100%;margin-top:8px" hidden>Colocar dinheiro nesta conta</button>
       <button class="btn btn-ghost-danger" type="button" id="conta-del" style="width:100%;margin-top:8px" hidden>Remover conta</button>
     </form>
   </dialog>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="/app.js?v=13" defer></script>
+  <script src="/app.js?v=14" defer></script>
 </body>
 </html>

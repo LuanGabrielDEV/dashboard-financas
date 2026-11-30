@@ -16,6 +16,12 @@
     { id: "outros", label: "Outros", ico: "box", color: "#8F8A80" },
   ];
   const catById = (id) => CATS.find((c) => c.id === id) || CATS[CATS.length - 1];
+  const ORIGENS = [
+    { id: "freela", label: "Freela" }, { id: "decimo", label: "13º salário" }, { id: "salario", label: "Salário extra" },
+    { id: "presente", label: "Presente" }, { id: "venda", label: "Venda" }, { id: "outro", label: "Outro" },
+  ];
+  const origemLabel = (id) => (ORIGENS.find((o) => o.id === id) || ORIGENS[0]).label;
+  const DESTINOS = { moto: "para a moto", livre: "livre no mês", reserva: "guardado na conta" };
   const ICONS = {
     bus: '<rect x="5" y="3.5" width="14" height="14" rx="3"/><path d="M5 11h14M8.5 20.5v-3M15.5 20.5v-3"/><circle cx="8.5" cy="14.5" r=".6"/><circle cx="15.5" cy="14.5" r=".6"/>',
     food: '<path d="M7 3v8a2 2 0 0 0 2 2v8M11 3v6M7 3v6M17 21V3c-2 1-3 4-3 8h3"/>',
@@ -136,7 +142,8 @@
       .map((g) => ({ id: txt(g.id || uid(), 40), data: g.data, desc: txt(g.desc), cat: catById(g.cat).id, valor: Math.max(0, Number(g.valor)), ...(g.contaId ? { contaId: txt(g.contaId, 40) } : {}), ...(g.apagarId ? { apagarId: txt(g.apagarId, 40) } : {}) }));
     const rendas = (Array.isArray(d.rendas) ? d.rendas : [])
       .filter((r) => r && isISO(r.data) && Number.isFinite(Number(r.valor)))
-      .map((r) => ({ id: txt(r.id || uid(), 40), data: r.data, desc: txt(r.desc), valor: Math.max(0, Number(r.valor)), destino: r.destino === "livre" ? "livre" : "moto", ...(r.contaId ? { contaId: txt(r.contaId, 40) } : {}) }));
+      .map((r) => ({ id: txt(r.id || uid(), 40), data: r.data, desc: txt(r.desc), valor: Math.max(0, Number(r.valor)), destino: DESTINOS[r.destino] ? r.destino : "moto",
+        origem: ORIGENS.some((o) => o.id === r.origem) ? r.origem : "freela", ...(r.contaId ? { contaId: txt(r.contaId, 40) } : {}) }));
     const fixos = Array.isArray(d.fixos)
       ? d.fixos.filter((f) => f && Number.isFinite(Number(f.valor)))
         .map((f) => ({ id: txt(f.id || uid(), 40), desc: txt(f.desc, 40), valor: Math.max(0, Number(f.valor)), cat: catById(f.cat).id }))
@@ -517,11 +524,11 @@
         ${s.notebookTotal ? notebookCard(s, nb, now) : ""}
 
         <section class="card freela" aria-labelledby="h-freela">
-          <div class="card-head"><h2 id="h-freela">Renda extra</h2><small>no plano</small></div>
+          <div class="card-head"><h2 id="h-freela">Entradas extras</h2><small>no plano</small></div>
           <div class="week-num"><span class="mono" data-count="${soma(anoRendas)}">${brl(soma(anoRendas))}</span><span class="muted">${plural(anoRendas.length, "entrada", "entradas")}</span></div>
           <p class="hint">${adiantou ? `Os freelas que foram para a moto adiantaram a meta em <b>${plural(adiantou, "mês", "meses")}</b>.`
             : `Cada ${brl(s.motoMes)} de freela que vai para a moto adianta a meta em cerca de 1 mês.`}</p>
-          <button class="btn btn-sm" type="button" data-add-renda>+ Lançar renda extra</button>
+          <button class="btn btn-sm" type="button" data-add-renda>+ Lançar entrada</button>
         </section>
 
         <section class="card" aria-labelledby="h-prox">
@@ -567,6 +574,7 @@
     }));
     view.querySelector("[data-add-renda]").addEventListener("click", () => openDialog("renda"));
     view.querySelectorAll("[data-conta-nova]").forEach((b) => b.addEventListener("click", () => openConta(null)));
+    view.querySelectorAll("[data-colocar]").forEach((b) => b.addEventListener("click", () => openDialog("renda", { destino: "reserva", origem: "outro" })));
     const va = view.querySelector("[data-ver-apagar]");
     if (va) va.addEventListener("click", () => { aba = "apagar"; filtroMes = String(currentMonthIndex()); });
     bindApagar(renderPainel);
@@ -603,6 +611,7 @@
           <span class="conta-info"><b>${esc(c.nome)}</b><small>atualizado ${haQuanto(c.atualizado)}</small></span>
           <span class="conta-val mono ${c.saldo < 0 ? "neg" : ""}">${brl(c.saldo)}</span>
         </button></li>`).join("")}
+        <li><button type="button" class="conta conta-add" data-colocar><span class="conta-ico">${ic("download", 18)}</span><span class="conta-info"><b>Colocar dinheiro</b><small>13º, salário, freela…</small></span></button></li>
         <li><button type="button" class="conta conta-add" data-conta-nova><span class="conta-ico">${ic("plus", 18)}</span><span class="conta-info"><b>Adicionar conta</b><small>banco, carteira, poupança…</small></span></button></li>
       </ul>
     </section>`;
@@ -645,10 +654,10 @@
     const its = itensExtrato(state.gastos, state.rendas).slice(0, 5);
     return `<section class="card span-2 ultimos" aria-labelledby="h-ult">
       <div class="card-head"><h2 id="h-ult">Últimos lançamentos</h2>
-        <div class="toolbar-actions"><button class="btn btn-sm btn-out" type="button" data-add="gasto">− Gasto</button><button class="btn btn-sm btn-in" type="button" data-add="renda">+ Renda</button></div></div>
+        <div class="toolbar-actions"><button class="btn btn-sm btn-out" type="button" data-add="gasto">− Gasto</button><button class="btn btn-sm btn-in" type="button" data-add="renda">+ Entrada</button></div></div>
       ${its.length ? `<ul class="list">${its.map((x) => linhaExtrato(x, false)).join("")}</ul>
         <a class="link-more" href="#gastos" data-ver-tudo>Ver todos os lançamentos →</a>`
-        : `<div class="empty"><b>Nada lançado ainda</b>Lance um gasto ou uma renda extra para acompanhar aqui.</div>`}
+        : `<div class="empty"><b>Nada lançado ainda</b>Lance um gasto ou uma entrada para acompanhar aqui.</div>`}
     </section>`;
   }
 
@@ -695,7 +704,7 @@
         <div><small class="muted">Gastou</small><b class="mono">${brl(r.gastoTotal)}</b>${ant ? delta(r.gastoTotal, ant.gastoTotal) : ""}</div>
         <div><small class="muted">${ok ? "Sobrou" : "Faltou"}</small><b class="mono ${ok ? "" : "neg"}">${brl(Math.abs(r.disponivel))}</b></div>
         <div><small class="muted">Guardou p/ moto</small><b class="mono">${brl(guardou)}</b></div>
-        <div><small class="muted">Renda extra</small><b class="mono">${brl(r.rendaLivre + r.rendaMoto)}</b></div>
+        <div><small class="muted">Entradas extras</small><b class="mono">${brl(soma(rendasDoMes(i)))}</b></div>
       </div>
       ${!compacto && cats.length ? `<ul class="cat-list fech-cats">${cats.sort((a, b) => b.v - a.v).map((c) => `<li><span class="dot" style="background:${c.color}"></span>${c.label}<span class="v">${brl(c.v)}</span>${delta(c.v, c.va)}</li>`).join("")}</ul>` : ""}
       ${compacto ? `<button class="btn btn-sm" type="button" data-goto-mes="${i}" style="margin-top:12px">Ver detalhes</button>` : `${ant ? `<p class="hint">▲▼ comparado com ${nomeMes(i - 1).toLowerCase()}.</p>` : ""}<button class="btn btn-sm" type="button" data-export="${i}" style="margin-top:12px">${ic("download", 16)} Exportar imagem do fechamento</button>`}
@@ -730,20 +739,20 @@
         </select>
         <div class="toolbar-actions">
           <button class="btn btn-sm btn-out" type="button" data-add="gasto">− Gasto</button>
-          <button class="btn btn-sm btn-in" type="button" data-add="renda">+ Renda</button>
+          <button class="btn btn-sm btn-in" type="button" data-add="renda">+ Entrada</button>
           <button class="btn btn-sm" type="button" data-importar>${ic("upload", 16)} Importar imagem</button>
           <button class="btn btn-sm" type="button" data-export="${todos ? currentMonthIndex() : i}" aria-label="Exportar imagem do mês">${ic("download", 16)} Exportar</button>
         </div>
       </div>
 
       <section class="card summary" aria-label="Resumo">
-        <div><small>Entrou</small><b class="mono pos">+${brl(entrou)}</b><span class="muted">renda extra</span></div>
+        <div><small>Entrou</small><b class="mono pos">+${brl(entrou)}</b><span class="muted">entradas extras</span></div>
         <div><small>Saiu</small><b class="mono out">−${brl(saiu)}</b><span class="muted">${todos ? "lançamentos" : `inclui ${brl(fixosTotal())} fixos`}</span></div>
         ${r ? `<div><small>Disponível</small><b class="mono ${r.disponivel < 0 ? "neg" : ""}">${brl(r.disponivel)}</b><span class="muted">até o fim do mês</span></div>` : ""}
       </section>
 
       <div class="seg" role="tablist" aria-label="Mostrar">
-        ${[["tudo", "Tudo"], ["gastos", "Gastos"], ["rendas", "Renda extra"], ["apagar", "A pagar"], ["fixos", "Fixos"]].map(([k, l]) =>
+        ${[["tudo", "Tudo"], ["gastos", "Gastos"], ["rendas", "Entradas"], ["apagar", "A pagar"], ["fixos", "Fixos"]].map(([k, l]) =>
           `<button role="tab" type="button" data-aba="${k}" aria-selected="${aba === k}">${l}<span class="count">${n[k]}</span></button>`).join("")}
       </div>
       <section class="card">${aba === "fixos" ? painelFixos() : aba === "apagar" ? listaApagar(contasLista) : extrato(aba, gastos, rendas, todos)}</section>
@@ -769,7 +778,7 @@
   function linhaExtrato(it, comApagar = true) {
     if (it.tipo === "renda") {
       return `<li class="tx tx-in"><span class="cat-ico">${ic("briefcase")}</span>
-        <div class="info"><b>${esc(it.desc)}</b><small>Renda extra · ${it.destino === "moto" ? "para a moto" : "livre no mês"} · ${fmtDate(it.data)}${contaById(it.contaId) ? " · " + esc(contaById(it.contaId).nome) : ""}</small></div>
+        <div class="info"><b>${esc(it.desc)}</b><small>${origemLabel(it.origem)} · ${DESTINOS[it.destino]} · ${fmtDate(it.data)}${contaById(it.contaId) ? " · " + esc(contaById(it.contaId).nome) : ""}</small></div>
         <span class="val">+${brl(it.valor)}</span>
         ${comApagar ? `<button class="icon-btn" type="button" data-del-renda="${esc(it.id)}" aria-label="Apagar ${esc(it.desc)}">${lixo}</button>` : ""}</li>`;
     }
@@ -785,9 +794,9 @@
       ? `<li class="tx tx-out fixos-line"><span class="cat-ico">${ic("pin")}</span><div class="info"><b>Gastos fixos</b><small>${state.fixos.map((f) => esc(f.desc)).join(", ")} · todo mês</small></div>
           <span class="val">−${brl(fixosTotal())}</span><button class="icon-btn" type="button" data-aba-go="fixos" aria-label="Ver gastos fixos">›</button></li>` : "";
     const vazio = filtro === "rendas"
-      ? `<div class="empty"><b>Nenhuma renda extra</b>Fechou um link na bio ou uma identidade visual? Toque em <b style="display:inline;font-size:inherit">+ Renda</b>.</div>`
+      ? `<div class="empty"><b>Nenhuma entrada extra</b>Recebeu um freela, o 13º ou outro dinheiro? Toque em <b style="display:inline;font-size:inherit">+ Entrada</b>.</div>`
       : filtro === "gastos" ? `<div class="empty"><b>Sem gastos aqui</b>Toque em <b style="display:inline;font-size:inherit">− Gasto</b> para lançar passagens, lanches…</div>`
-      : `<div class="empty"><b>Nada lançado ainda</b>Use <b style="display:inline;font-size:inherit">− Gasto</b> ou <b style="display:inline;font-size:inherit">+ Renda</b> lá em cima.</div>`;
+      : `<div class="empty"><b>Nada lançado ainda</b>Use <b style="display:inline;font-size:inherit">− Gasto</b> ou <b style="display:inline;font-size:inherit">+ Entrada</b> lá em cima.</div>`;
     return its.length || fx ? `<ul class="list">${its.map((x) => linhaExtrato(x)).join("")}${fx}</ul>` : vazio;
   }
   function bindExtrato(rerender) {
@@ -1192,7 +1201,15 @@
   const dlg = document.getElementById("gasto-dialog");
   const gForm = document.getElementById("gasto-form");
   const chips = document.getElementById("cat-chips");
-  let tipo = "gasto", catSel = "transporte", destino = "moto";
+  let tipo = "gasto", catSel = "transporte", destino = "moto", origem = "freela";
+  dlg.querySelector("#origem-chips").innerHTML = ORIGENS.map((o) => `<button type="button" class="chip" data-origem="${o.id}" aria-pressed="false">${o.label}</button>`).join("");
+  dlg.querySelectorAll("[data-origem]").forEach((b) => b.addEventListener("click", () => {
+    const antiga = origemLabel(origem);
+    origem = b.dataset.origem; press("origem", origem);
+    // preenche a descrição se estiver vazia ou com o nome do tipo anterior
+    if (origem !== "freela" && origem !== "outro" && (!gForm.desc.value.trim() || gForm.desc.value === antiga)) gForm.desc.value = origemLabel(origem);
+    if (origem === "freela" && gForm.desc.value === antiga) gForm.desc.value = "";
+  }));
   chips.innerHTML = CATS.map((c) => `<button type="button" class="chip" data-cat="${c.id}" aria-pressed="false"><i class="dot" style="background:${c.color}"></i>${c.label}</button>`).join("");
   const press = (key, val) => dlg.querySelectorAll(`[data-${key}]`).forEach((x) =>
     x.setAttribute(key === "tipo" ? "aria-selected" : "aria-pressed", String(x.dataset[key] === val)));
@@ -1200,7 +1217,7 @@
     tipo = t;
     press("tipo", t);
     const T = { gasto: ["Novo gasto", "Ex.: Passagem do ônibus", "Salvar gasto", "Data"],
-      renda: ["Nova renda extra", "Ex.: Link na bio da pousada", "Salvar renda", "Data"],
+      renda: ["Nova entrada", "Ex.: 13º salário, link na bio da pousada", "Salvar entrada", "Data"],
       apagar: ["Conta a pagar", "Ex.: Fatura do cartão, Claude Pro", "Salvar conta a pagar", "Vencimento"] }[t];
     dlg.querySelector("#dlg-title").textContent = T[0];
     gForm.desc.placeholder = T[1];
@@ -1208,6 +1225,7 @@
     dlg.querySelector("#data-label").textContent = T[3];
     dlg.querySelector("#cat-field").hidden = t === "renda";
     dlg.querySelector("#destino-field").hidden = t !== "renda";
+    dlg.querySelector("#origem-field").hidden = t !== "renda";
     dlg.querySelector("#rec-field").hidden = t !== "apagar";
     if (t === "apagar" && catSel === "transporte") { catSel = "contas"; press("cat", catSel); }
     if (t !== "apagar" && catSel === "contas") { catSel = "transporte"; press("cat", catSel); }
@@ -1218,15 +1236,16 @@
   });
   dlg.querySelectorAll("[data-tipo]").forEach((b) => b.addEventListener("click", () => setTipo(b.dataset.tipo)));
   dlg.querySelectorAll("[data-destino]").forEach((b) => b.addEventListener("click", () => { destino = b.dataset.destino; press("destino", destino); }));
-  function openDialog(t = "gasto") {
+  function openDialog(t = "gasto", op = {}) {
     gForm.reset();
     gForm.data.value = todayISO();
-    catSel = "transporte"; destino = "moto";
-    press("cat", catSel); press("destino", destino);
+    catSel = "transporte"; destino = op.destino || "moto"; origem = op.origem || "freela";
+    press("cat", catSel); press("destino", destino); press("origem", origem);
     const sel = gForm.conta, campo = document.getElementById("conta-field");
     campo.hidden = !state.contas.length;
     sel.innerHTML = state.contas.map((c) => `<option value="${esc(c.id)}">${esc(c.nome)} · ${brl(c.saldo)}</option>`).join("")
       + `<option value="">Não mexer no saldo</option>`;
+    if (op.contaId) sel.value = op.contaId;
     setTipo(t);
     document.getElementById("gasto-error").hidden = true;
     if (typeof dlg.showModal === "function") dlg.showModal(); else dlg.setAttribute("open", "");
@@ -1256,12 +1275,13 @@
     const antes = totalGuardado();
     const extra = contaId ? { contaId } : {};
     if (tipo === "gasto") state.gastos.push({ id: uid(), data, desc, cat: catSel, valor, ...extra });
-    else state.rendas.push({ id: uid(), data, desc, valor, destino, ...extra });
+    else state.rendas.push({ id: uid(), data, desc, valor, destino, origem, ...extra });
     if (contaId) moverSaldo(contaId, tipo === "gasto" ? -valor : valor);
     save(); dlg.close();
     if (tipo === "gasto") { Sfx.play("pop"); toast(`Gasto de ${brl(valor)} anotado`); }
     else if (destino === "moto") setTimeout(() => celebrarGuardado(antes, valor, true), 60);
-    else { Sfx.play("coin"); toast(sorteia([`+${brl(valor)} no bolso!`, `Freela pago: +${brl(valor)}`, `Mandou bem! +${brl(valor)}`])); }
+    else if (destino === "reserva") { Sfx.play("coin"); toast(contaId ? `+${brl(valor)} guardados em ${contaById(contaId).nome}` : `+${brl(valor)} guardados`); }
+    else { Sfx.play("coin"); toast(sorteia([`+${brl(valor)} no bolso!`, `Entrou ${brl(valor)}`, `Mandou bem! +${brl(valor)}`])); }
     if (indiceDaData(data) >= 0) filtroMes = String(indiceDaData(data));
     aba = "tudo";
     render();
@@ -1284,6 +1304,9 @@
     icoSel = c ? c.ico : "bank"; marcaIco();
     cDlg.querySelector("#conta-title").textContent = c ? "Editar conta" : "Nova conta";
     cDlg.querySelector("#conta-del").hidden = !c;
+    const colocar = cDlg.querySelector("#conta-colocar");
+    colocar.hidden = !c;
+    colocar.onclick = () => { cDlg.close(); openDialog("renda", { destino: "reserva", origem: "outro", contaId: c.id }); };
     cDlg.querySelector("#conta-hint").textContent = c ? `Atualizado ${haQuanto(c.atualizado)}. Ajuste o saldo para ficar igual ao do app do banco.` : "Coloque o saldo que aparece hoje no app do banco ou o dinheiro que tem na carteira.";
     document.getElementById("conta-error").hidden = true;
     cDlg.querySelector("#conta-ler").onclick = async () => {
@@ -1472,7 +1495,7 @@
     Sfx.play("coin"); if (marcos) confete(90);
     if (marcos) toast(`${Math.round(marcos * 100)}% da meta! Continua assim!`);
     else toast(sorteia(freela
-      ? [`+${brl(valor)} direto para a moto!`, `Freela virou moto: +${brl(valor)}`]
+      ? [`+${brl(valor)} direto para a moto!`, `Mais ${brl(valor)} para a ${nomeMoto()}`]
       : [`Boa! ${brl(valor)} guardados`, `Mais ${brl(valor)} perto da ${nomeMoto()}`, `Disciplina é tudo! +${brl(valor)}`]));
   }
   function celebrarParcela(i) {
@@ -1742,7 +1765,7 @@
     document.body.append(dlgI);
     dlgI.addEventListener("click", (e) => { if (e.target === dlgI) dlgI.close(); });
     let itens = [];
-    const TIPOS = [["gasto", "Gasto"], ["renda", "Renda extra"], ["guardado", "Guardado p/ moto"], ["saldo", "Saldo de conta"]];
+    const TIPOS = [["gasto", "Gasto"], ["renda", "Entrada"], ["guardado", "Guardado p/ moto"], ["saldo", "Saldo de conta"]];
 
     function quadro(conteudo) {
       dlgI.innerHTML = `<div class="sheet-body"><header class="sheet-head"><h2>${ic("upload", 16)} Importar imagem</h2>
@@ -1819,9 +1842,9 @@
       if (sel.some((i) => !(i.valor > 0))) { Sfx.play("erro"); toast("Confira os valores: todos precisam ser maiores que zero"); return; }
       const antes = totalGuardado(); let n = 0;
       for (const i of sel) {
-        const desc = (i.descricao || "").trim() || (i.tipo === "gasto" ? "Gasto" : i.tipo === "renda" ? "Renda extra" : "Importado");
+        const desc = (i.descricao || "").trim() || (i.tipo === "gasto" ? "Gasto" : i.tipo === "renda" ? "Entrada" : "Importado");
         if (i.tipo === "gasto") { state.gastos.push({ id: uid(), data: i.data, desc, cat: i.categoria || "outros", valor: i.valor, ...(i.conta ? { contaId: i.conta } : {}) }); if (i.conta) moverSaldo(i.conta, -i.valor); }
-        else if (i.tipo === "renda") { state.rendas.push({ id: uid(), data: i.data, desc, valor: i.valor, destino: "livre", ...(i.conta ? { contaId: i.conta } : {}) }); if (i.conta) moverSaldo(i.conta, i.valor); }
+        else if (i.tipo === "renda") { state.rendas.push({ id: uid(), data: i.data, desc, valor: i.valor, destino: "livre", origem: "outro", ...(i.conta ? { contaId: i.conta } : {}) }); if (i.conta) moverSaldo(i.conta, i.valor); }
         else if (i.tipo === "guardado") {
           const k = indiceDaData(i.data);
           if (k >= 0) setReal(k, { moto: Math.round(((realMoto(k) ?? 0) + i.valor) * 100) / 100 });
