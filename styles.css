@@ -41,7 +41,7 @@ button, input, select { font: inherit; color: inherit; }
 /* ---------- Layout ---------- */
 .app { min-height: 100dvh; }
 .view {
-  padding: 20px 16px calc(var(--nav-h) + var(--safe-b) + 96px);
+  padding: 20px 16px calc(var(--nav-h) + var(--safe-b) + 32px);
   max-width: 1180px;
   margin: 0 auto;
   outline: none;
@@ -251,18 +251,6 @@ button, input, select { font: inherit; color: inherit; }
 .icon-btn:hover { background: var(--surface-2); color: var(--text); }
 .actions { display: flex; gap: 10px; flex-wrap: wrap; }
 
-/* FAB */
-.fab {
-  position: fixed; right: 18px; bottom: calc(var(--nav-h) + var(--safe-b) + 16px); z-index: 25;
-  width: 58px; height: 58px; border-radius: 18px; border: 0; cursor: pointer;
-  background: var(--accent); color: var(--accent-ink);
-  box-shadow: 0 10px 30px rgba(198,243,107,.25);
-  display: grid; place-items: center; transition: transform .2s;
-}
-.fab:hover { transform: translateY(-2px); }
-.fab svg { width: 26px; height: 26px; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; fill: none; }
-@media (min-width: 900px) { .fab { bottom: 28px; right: 28px; } }
-
 /* Sheet dialog */
 .sheet {
   border: 1px solid var(--border); background: var(--surface); color: var(--text);
@@ -279,7 +267,7 @@ button, input, select { font: inherit; color: inherit; }
 
 /* Toast */
 .toast {
-  position: fixed; left: 50%; bottom: calc(var(--nav-h) + var(--safe-b) + 90px); z-index: 40;
+  position: fixed; left: 50%; bottom: calc(var(--nav-h) + var(--safe-b) + 20px); z-index: 40;
   transform: translate(-50%, 20px); opacity: 0; pointer-events: none;
   background: var(--text); color: var(--bg); padding: 11px 16px; border-radius: 12px;
   font-weight: 600; font-size: 14px; transition: opacity .25s, transform .25s; white-space: nowrap;
@@ -361,3 +349,102 @@ button, input, select { font: inherit; color: inherit; }
 .sim-result .of { color: var(--muted); }
 @media (min-width: 640px) { .settings-grid.three { grid-template-columns: repeat(3, 1fr); } }
 @media (max-width: 380px) { .nav-link { font-size: 11px; } }
+
+
+/* ===== Correções de layout ===== */
+/* Menu inferior: 4 abas + botão central de lançar */
+.nav { align-items: center; }
+.nav-desk { display: none; }
+.nav-add {
+  justify-self: center; display: grid; place-items: center;
+  width: 54px; height: 54px; margin-top: -22px; border-radius: 18px; border: 4px solid var(--bg);
+  background: var(--accent); color: var(--accent-ink); cursor: pointer;
+  box-shadow: 0 8px 24px rgba(198,243,107,.28); transition: transform .15s;
+}
+.nav-add:active { transform: scale(.94); }
+.nav-add svg { width: 24px; height: 24px; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; fill: none; }
+.nav-add span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.nav-link { padding: 6px 0; }
+
+@media (min-width: 900px) {
+  .nav-desk { display: flex; }
+  .brand { order: 0; }
+  .nav-add {
+    order: 1; width: 100%; height: 46px; margin: 0 0 18px; border: 0; border-radius: 14px;
+    display: flex; gap: 8px; justify-content: center; font-weight: 700; box-shadow: none;
+  }
+  .nav-add span { position: static; width: auto; height: auto; overflow: visible; clip: auto; }
+  .nav-link { order: 2; }
+  .head-gear { display: none !important; }
+}
+
+/* Engrenagem de ajustes no topo (celular/tablet) */
+.page-head { align-items: flex-start; }
+.head-gear {
+  display: grid; place-items: center; width: 42px; height: 42px; flex: none; border-radius: 13px;
+  color: var(--muted); background: var(--surface); border: 1px solid var(--border); margin-top: 4px;
+}
+.head-gear:hover { color: var(--text); }
+
+/* KPIs sempre em 2 colunas e compactos no celular */
+.kpis { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+@media (max-width: 639px) {
+  .kpi { padding: 13px; }
+  .kpi .k-value { font-size: 18px; }
+  .kpi .k-foot { font-size: 11.5px; line-height: 1.35; }
+  .kpi .k-label { font-size: 12px; }
+}
+
+/* Cabeçalhos de card não quebram o selo */
+.card-head { flex-wrap: wrap; align-items: center; row-gap: 8px; }
+.card-head h2 { min-width: 0; }
+.tag { white-space: nowrap; }
+
+/* Botões de lançar: gasto (saída) e renda (entrada) */
+.toolbar { justify-content: space-between; }
+.toolbar .select { flex: 1 1 180px; max-width: 280px; }
+.toolbar-actions { display: flex; gap: 8px; }
+.btn-out { color: var(--coral); border-color: rgba(255,143,107,.4); background: rgba(255,143,107,.08); }
+.btn-in { color: var(--accent); border-color: rgba(198,243,107,.4); background: rgba(198,243,107,.08); }
+
+/* Resumo entrou / saiu / disponível */
+.summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 14px; margin-bottom: 14px; }
+.summary > div { display: grid; gap: 2px; min-width: 0; }
+.summary small { color: var(--muted); font-size: 12px; }
+.summary b { font-size: clamp(13.5px, 3.7vw, 22px); white-space: nowrap; letter-spacing: -.03em; }
+.summary span { font-size: 11.5px; }
+.summary > div + div { border-left: 1px solid var(--border); padding-left: 10px; }
+.out { color: var(--coral); }
+
+/* Abas com contador */
+.seg button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; padding: 9px 6px; font-size: 13.5px; }
+.seg .count { font: 600 11px var(--font-mono); padding: 1px 6px; border-radius: 999px; background: var(--surface-2); color: var(--muted); }
+.seg button[aria-selected="true"] .count { background: var(--bg); color: var(--text); }
+
+/* Extrato: entradas em verde, saídas em coral */
+.tx .val { font-weight: 600; white-space: nowrap; }
+.tx-in .val { color: var(--accent); }
+.tx-out .val { color: var(--coral); }
+.tx-in .cat-ico { background: rgba(198,243,107,.14); }
+.fixos-line .cat-ico { background: var(--surface-2); }
+.fixos-line .icon-btn { font-size: 20px; }
+.list li { padding-right: 0; }
+.link-more { display: inline-block; margin-top: 10px; color: var(--accent); text-decoration: none; font-weight: 600; font-size: 14px; }
+.link-more:hover { text-decoration: underline; }
+.ultimos .card-head { margin-bottom: 6px; }
+
+/* Fechamento no celular */
+@media (max-width: 639px) { .fech-grid b { font-size: 16px; } .cat-list .delta { min-width: 58px; } }
+
+/* Abas roláveis quando não cabem */
+.seg { display: flex; overflow-x: auto; scrollbar-width: none; }
+.seg::-webkit-scrollbar { display: none; }
+.seg button { flex: 1 0 auto; }
+@media (max-width: 400px) { .seg button { font-size: 13px; padding: 8px 8px; gap: 5px; } .summary { padding: 12px 10px; } .summary > div + div { padding-left: 8px; } }
+
+/* Desktop: menu lateral alinhado e KPIs em 4 colunas */
+@media (min-width: 900px) {
+  .nav { align-items: stretch; }
+  .nav-link { padding: 11px 12px; }
+}
+@media (min-width: 1100px) { .kpis { grid-template-columns: repeat(4, 1fr); } }

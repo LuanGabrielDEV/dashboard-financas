@@ -332,6 +332,9 @@
 
   /* ---------- Tela: Painel ---------- */
   const view = document.getElementById("view");
+  const gear = `<a class="head-gear" href="#ajustes" aria-label="Ajustes"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M4.9 4.9 7 7m10 10 2.1 2.1M4.9 19.1 7 17m10-10 2.1-2.1"/></svg></a>`;
+  const pageHead = (eyebrow, title, withGear = true) =>
+    `<header class="page-head"><div><div class="eyebrow">${eyebrow}</div><h1>${title}</h1></div>${withGear ? gear : ""}</header>`;
 
   function renderPainel() {
     const s = state.settings;
@@ -360,12 +363,7 @@
     const semPct = sem.limite ? sem.gasto / sem.limite : 0;
 
     view.innerHTML = `
-      <header class="page-head">
-        <div>
-          <div class="eyebrow">${isPreYear() ? "Começa em janeiro" : MESES[now] + " · " + ANO}</div>
-          <h1>Meu plano 2027</h1>
-        </div>
-      </header>
+      ${pageHead(isPreYear() ? "Começa em janeiro" : MESES[now] + " · " + ANO, "Meu plano 2027")}
 
       ${lembretes.length ? `<section class="reminders" aria-label="Lembretes">${lembretes.map((l) => `
         <div class="reminder ${l.tipo}"><span class="r-ico">${l.tipo === "atraso" ? "⚠️" : "🔔"}</span><span class="r-txt">${esc(l.txt)}</span>
@@ -403,6 +401,8 @@
           <section class="card kpi"><div class="k-label"><span class="dot" style="background:#5ECBB9"></span>Reserva da faculdade</div>
             <div class="k-value">${brl(r.m.saldoReserva)}</div><div class="k-foot">Previsto em ${MES_CURTO[now]}</div></section>
         </div>
+
+        ${ultimosCard()}
 
         ${s.notebookTotal ? notebookCard(s, nb, now) : ""}
 
@@ -456,7 +456,21 @@
       setReal(i, { moto: plan[i].moto }); save(); renderPainel(); toast(`Boa! ${brl(plan[i].moto)} guardados`);
     }));
     view.querySelector("[data-add-renda]").addEventListener("click", () => openDialog("renda"));
+    view.querySelectorAll("[data-add]").forEach((b) => b.addEventListener("click", () => openDialog(b.dataset.add)));
+    const vt = view.querySelector("[data-ver-tudo]");
+    if (vt) vt.addEventListener("click", () => { aba = "tudo"; filtroMes = "todos"; });
     view.querySelectorAll("[data-goto-mes]").forEach((b) => b.addEventListener("click", () => { filtroMes = b.dataset.gotoMes; location.hash = "#gastos"; }));
+  }
+
+  function ultimosCard() {
+    const its = itensExtrato(state.gastos, state.rendas).slice(0, 5);
+    return `<section class="card span-2 ultimos" aria-labelledby="h-ult">
+      <div class="card-head"><h2 id="h-ult">Últimos lançamentos</h2>
+        <div class="toolbar-actions"><button class="btn btn-sm btn-out" type="button" data-add="gasto">− Gasto</button><button class="btn btn-sm btn-in" type="button" data-add="renda">+ Renda</button></div></div>
+      ${its.length ? `<ul class="list">${its.map((x) => linhaExtrato(x, false)).join("")}</ul>
+        <a class="link-more" href="#gastos" data-ver-tudo>Ver todos os lançamentos →</a>`
+        : `<div class="empty"><b>Nada lançado ainda</b>Lance um gasto ou uma renda extra para acompanhar aqui.</div>`}
+    </section>`;
   }
 
   function notebookCard(s, nb, now) {
@@ -511,73 +525,98 @@
 
   /* ---------- Tela: Gastos ---------- */
   let filtroMes = null;
-  let aba = "gastos";
+  let aba = "tudo";
   const lixo = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 7h14M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>`;
   function renderGastos() {
     if (filtroMes == null) filtroMes = String(currentMonthIndex());
     const todos = filtroMes === "todos";
     const i = todos ? null : Number(filtroMes);
     const plan = buildPlan(state.settings);
-    const lista = (todos ? state.gastos.slice() : gastosDoMes(i)).sort((a, b) => b.data.localeCompare(a.data) || b.id.localeCompare(a.id));
-    const rendas = (todos ? state.rendas.slice() : rendasDoMes(i)).sort((a, b) => b.data.localeCompare(a.data));
+    const gastos = todos ? state.gastos : gastosDoMes(i);
+    const rendas = todos ? state.rendas : rendasDoMes(i);
     const r = todos ? null : resumoMes(plan, i);
+    const entrou = soma(rendas);
+    const saiu = soma(gastos) + (todos ? 0 : fixosTotal());
     const passado = !todos && (new Date().getFullYear() > ANO || (!isPreYear() && i < currentMonthIndex()));
-    const mostrarFech = !todos && (passado || lista.length > 0 || rendas.length > 0);
+    const mostrarFech = !todos && (passado || gastos.length > 0 || rendas.length > 0);
+    const n = { tudo: gastos.length + rendas.length, gastos: gastos.length, rendas: rendas.length, fixos: state.fixos.length };
 
     view.innerHTML = `
-      <header class="page-head"><div><div class="eyebrow">Lançamentos</div><h1>Gastos</h1></div></header>
+      ${pageHead("Lançamentos", "Gastos e renda")}
       <div class="toolbar">
         <select class="select" id="filtro" aria-label="Filtrar por mês">
-          ${MESES.map((n, k) => `<option value="${k}" ${String(k) === filtroMes ? "selected" : ""}>${n} ${ANO}</option>`).join("")}
+          ${MESES.map((nm, k) => `<option value="${k}" ${String(k) === filtroMes ? "selected" : ""}>${nm} ${ANO}</option>`).join("")}
           <option value="todos" ${todos ? "selected" : ""}>Todos os lançamentos</option>
         </select>
+        <div class="toolbar-actions">
+          <button class="btn btn-sm btn-out" type="button" data-add="gasto">− Gasto</button>
+          <button class="btn btn-sm btn-in" type="button" data-add="renda">+ Renda</button>
+        </div>
       </div>
-      ${r ? `<div class="grid kpis" style="margin-bottom:14px">
-        <section class="card kpi"><div class="k-label">Dia a dia</div><div class="k-value">${brl(r.variaveis)}</div></section>
-        <section class="card kpi"><div class="k-label">Fixos</div><div class="k-value">${brl(r.fixos)}</div></section>
-        <section class="card kpi"><div class="k-label">Renda extra</div><div class="k-value">${brl(r.rendaLivre + r.rendaMoto)}</div></section>
-        <section class="card kpi"><div class="k-label">Disponível</div><div class="k-value ${r.disponivel < 0 ? "neg" : ""}">${brl(r.disponivel)}</div></section>
-      </div>` : ""}
-      ${mostrarFech ? `<div style="margin-bottom:14px">${fechamentoCard(plan, i)}</div>` : ""}
-      <div class="seg" role="tablist" aria-label="Tipo de lançamento">
-        <button role="tab" type="button" data-aba="gastos" aria-selected="${aba === "gastos"}">Gastos</button>
-        <button role="tab" type="button" data-aba="rendas" aria-selected="${aba === "rendas"}">Renda extra</button>
-        <button role="tab" type="button" data-aba="fixos" aria-selected="${aba === "fixos"}">Fixos</button>
+
+      <section class="card summary" aria-label="Resumo">
+        <div><small>Entrou</small><b class="mono pos">+${brl(entrou)}</b><span class="muted">renda extra</span></div>
+        <div><small>Saiu</small><b class="mono out">−${brl(saiu)}</b><span class="muted">${todos ? "lançamentos" : `inclui ${brl(fixosTotal())} fixos`}</span></div>
+        ${r ? `<div><small>Disponível</small><b class="mono ${r.disponivel < 0 ? "neg" : ""}">${brl(r.disponivel)}</b><span class="muted">até o fim do mês</span></div>` : ""}
+      </section>
+
+      <div class="seg" role="tablist" aria-label="Mostrar">
+        ${[["tudo", "Tudo"], ["gastos", "Gastos"], ["rendas", "Renda extra"], ["fixos", "Fixos"]].map(([k, l]) =>
+          `<button role="tab" type="button" data-aba="${k}" aria-selected="${aba === k}">${l}<span class="count">${n[k]}</span></button>`).join("")}
       </div>
-      <section class="card">${aba === "gastos" ? listaGastos(lista) : aba === "rendas" ? listaRendas(rendas) : painelFixos()}</section>`;
+      <section class="card">${aba === "fixos" ? painelFixos() : extrato(aba, gastos, rendas, todos)}</section>
+      ${mostrarFech ? `<div style="margin-top:14px">${fechamentoCard(plan, i)}</div>` : ""}`;
 
     view.querySelector("#filtro").addEventListener("change", (e) => { filtroMes = e.target.value; renderGastos(); });
     view.querySelectorAll("[data-aba]").forEach((b) => b.addEventListener("click", () => { aba = b.dataset.aba; renderGastos(); }));
     view.querySelectorAll("[data-add]").forEach((b) => b.addEventListener("click", () => openDialog(b.dataset.add)));
+    bindExtrato(renderGastos);
+    bindFixos(renderGastos);
+  }
+
+  /** Lista única de gastos (−) e renda extra (+), do mais recente para o mais antigo */
+  function itensExtrato(gastos, rendas, filtro = "tudo") {
+    const its = [];
+    if (filtro !== "rendas") for (const g of gastos) its.push({ tipo: "gasto", ...g });
+    if (filtro !== "gastos") for (const x of rendas) its.push({ tipo: "renda", ...x });
+    return its.sort((a, b) => b.data.localeCompare(a.data) || b.id.localeCompare(a.id));
+  }
+  function linhaExtrato(it, comApagar = true) {
+    if (it.tipo === "renda") {
+      return `<li class="tx tx-in"><span class="cat-ico">💼</span>
+        <div class="info"><b>${esc(it.desc)}</b><small>Renda extra · ${it.destino === "moto" ? "🏍️ para a moto" : "livre no mês"} · ${fmtDate(it.data)}</small></div>
+        <span class="val">+${brl(it.valor)}</span>
+        ${comApagar ? `<button class="icon-btn" type="button" data-del-renda="${esc(it.id)}" aria-label="Apagar ${esc(it.desc)}">${lixo}</button>` : ""}</li>`;
+    }
+    const c = catById(it.cat);
+    return `<li class="tx tx-out"><span class="cat-ico" style="background:${c.color}22">${c.ico}</span>
+      <div class="info"><b>${esc(it.desc)}</b><small>${c.label} · ${fmtDate(it.data)}</small></div>
+      <span class="val">−${brl(it.valor)}</span>
+      ${comApagar ? `<button class="icon-btn" type="button" data-del="${esc(it.id)}" aria-label="Apagar ${esc(it.desc)}">${lixo}</button>` : ""}</li>`;
+  }
+  function extrato(filtro, gastos, rendas, todos) {
+    const its = itensExtrato(gastos, rendas, filtro);
+    const fx = state.fixos.length && filtro === "tudo" && !todos
+      ? `<li class="tx tx-out fixos-line"><span class="cat-ico">📌</span><div class="info"><b>Gastos fixos</b><small>${state.fixos.map((f) => esc(f.desc)).join(", ")} · todo mês</small></div>
+          <span class="val">−${brl(fixosTotal())}</span><button class="icon-btn" type="button" data-aba-go="fixos" aria-label="Ver gastos fixos">›</button></li>` : "";
+    const vazio = filtro === "rendas"
+      ? `<div class="empty"><b>Nenhuma renda extra</b>Fechou um link na bio ou uma identidade visual? Toque em <b style="display:inline;font-size:inherit">+ Renda</b>.</div>`
+      : filtro === "gastos" ? `<div class="empty"><b>Sem gastos aqui</b>Toque em <b style="display:inline;font-size:inherit">− Gasto</b> para lançar passagens, lanches…</div>`
+      : `<div class="empty"><b>Nada lançado ainda</b>Use <b style="display:inline;font-size:inherit">− Gasto</b> ou <b style="display:inline;font-size:inherit">+ Renda</b> lá em cima.</div>`;
+    return its.length || fx ? `<ul class="list">${its.map((x) => linhaExtrato(x)).join("")}${fx}</ul>` : vazio;
+  }
+  function bindExtrato(rerender) {
     view.querySelectorAll("[data-del]").forEach((b) => b.addEventListener("click", () => {
       const g = state.gastos.find((x) => x.id === b.dataset.del);
       if (!g || !confirm(`Apagar "${g.desc}" (${brl(g.valor)})?`)) return;
-      state.gastos = state.gastos.filter((x) => x.id !== g.id); save(); renderGastos(); toast("Gasto apagado");
+      state.gastos = state.gastos.filter((x) => x.id !== g.id); save(); rerender(); toast("Gasto apagado");
     }));
     view.querySelectorAll("[data-del-renda]").forEach((b) => b.addEventListener("click", () => {
       const g = state.rendas.find((x) => x.id === b.dataset.delRenda);
       if (!g || !confirm(`Apagar "${g.desc}" (${brl(g.valor)})?`)) return;
-      state.rendas = state.rendas.filter((x) => x.id !== g.id); save(); renderGastos(); toast("Renda apagada");
+      state.rendas = state.rendas.filter((x) => x.id !== g.id); save(); rerender(); toast("Renda apagada");
     }));
-    bindFixos(renderGastos);
-  }
-  function listaGastos(lista) {
-    return `<div class="card-head"><h2>Gastos do dia a dia</h2><button class="btn btn-sm" type="button" data-add="gasto">+ Novo</button></div>
-      ${lista.length ? `<ul class="list">${lista.map((g) => {
-        const c = catById(g.cat);
-        return `<li><span class="cat-ico" style="background:${c.color}22">${c.ico}</span>
-          <div class="info"><b>${esc(g.desc)}</b><small>${c.label} · ${fmtDate(g.data)}</small></div>
-          <span class="val">${brl(g.valor)}</span>
-          <button class="icon-btn" type="button" data-del="${esc(g.id)}" aria-label="Apagar ${esc(g.desc)}">${lixo}</button></li>`;
-      }).join("")}</ul>` : `<div class="empty"><b>Sem gastos aqui</b>Lance passagens, lanches… e veja quanto ainda sobra no mês.</div>`}`;
-  }
-  function listaRendas(lista) {
-    return `<div class="card-head"><h2>Renda extra</h2><button class="btn btn-sm" type="button" data-add="renda">+ Nova</button></div>
-      ${lista.length ? `<ul class="list">${lista.map((g) => `<li><span class="cat-ico" style="background:#C6F36B22">💼</span>
-          <div class="info"><b>${esc(g.desc)}</b><small>${g.destino === "moto" ? "🏍️ Foi para a moto" : "💸 Ficou livre"} · ${fmtDate(g.data)}</small></div>
-          <span class="val pos">+${brl(g.valor)}</span>
-          <button class="icon-btn" type="button" data-del-renda="${esc(g.id)}" aria-label="Apagar ${esc(g.desc)}">${lixo}</button></li>`).join("")}</ul>`
-        : `<div class="empty"><b>Nenhuma renda extra</b>Fechou um link na bio ou uma identidade visual? Lance aqui e veja a moto chegar mais cedo.</div>`}`;
+    view.querySelectorAll("[data-aba-go]").forEach((b) => b.addEventListener("click", () => { aba = b.dataset.abaGo; filtroMes = filtroMes ?? String(currentMonthIndex()); location.hash === "#gastos" ? renderGastos() : (location.hash = "#gastos"); }));
   }
   function painelFixos() {
     return `<div class="card-head"><h2>Gastos fixos</h2><small>${brl(fixosTotal())}/mês</small></div>
@@ -620,7 +659,7 @@
     const now = isPreYear() ? -1 : currentMonthIndex();
     const fx = fixosTotal();
     view.innerHTML = `
-      <header class="page-head"><div><div class="eyebrow">Mês a mês</div><h1>Plano ${ANO}</h1></div></header>
+      ${pageHead("Mês a mês", `Plano ${ANO}`)}
       <p class="muted" style="margin:-8px 0 16px">Quando guardar o dinheiro da moto, toque em <b>Guardei</b> (ou digite o valor que conseguiu).</p>
       <div class="months">${plan.map((m) => {
         const r = realMoto(m.i);
@@ -697,7 +736,7 @@
     const f = (name, label, val, suf = "R$", hint = "") => `<label class="field"><span>${label}</span>
       <div class="money-input"><span>${suf}</span><input name="${name}" inputmode="decimal" value="${moneyStr(val)}" /></div>${hint ? `<p class="hint">${hint}</p>` : ""}</label>`;
     view.innerHTML = `
-      <header class="page-head"><div><div class="eyebrow">Antes de comprar</div><h1>Simulador da moto</h1></div></header>
+      ${pageHead("Antes de comprar", "Simulador da moto")}
       <div class="grid sim-grid">
         <form class="card" id="sim" novalidate>
           <div class="card-head"><h2>🏍️ A moto</h2></div>
@@ -772,7 +811,7 @@
       <div class="money-input"><span>R$</span><input name="${name}" inputmode="decimal" value="${moneyStr(s[name])}" required/></div>${hint ? `<p class="hint">${hint}</p>` : ""}</label>`;
     const dia = (name, label) => `<label class="field"><span>${label}</span><input name="${name}" type="number" min="1" max="28" value="${s[name]}" /></label>`;
     view.innerHTML = `
-      <header class="page-head"><div><div class="eyebrow">Seu orçamento</div><h1>Ajustes</h1></div></header>
+      ${pageHead("Seu orçamento", "Ajustes", false)}
       <div class="grid" style="max-width:760px">
         <form class="card" id="cfg" novalidate>
           <div class="card-head"><h2>Renda e contas</h2></div>
@@ -920,10 +959,10 @@
     save(); dlg.close();
     toast(tipo === "gasto" ? `Gasto de ${brl(valor)} salvo` : destino === "moto" ? `+${brl(valor)} para a moto 🏍️` : `+${brl(valor)} de renda extra`);
     if (data.startsWith(String(ANO))) filtroMes = String(Number(data.slice(5, 7)) - 1);
-    aba = tipo === "gasto" ? "gastos" : "rendas";
+    aba = "tudo";
     render();
   });
-  document.getElementById("fab").addEventListener("click", () => openDialog("gasto"));
+  document.getElementById("fab").addEventListener("click", () => openDialog(location.hash === "#gastos" && aba === "rendas" ? "renda" : "gasto"));
 
   /* ---------- Toast ---------- */
   let tt;
