@@ -583,3 +583,6 @@ body::before {
 .conta-add .conta-ico { color: var(--accent); }
 .ico-chip { font-size: 20px; padding: 6px 12px; }
 .field select { appearance: auto; }
+
+/* Ícone na barra lateral */
+img.brand-mark { width: 36px; height: 36px; border-radius: 10px; background: none; display: block; }

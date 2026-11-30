@@ -1147,6 +1147,7 @@
   });
 
   /* ---------- Exportar imagem (resumo do mês em PNG) ---------- */
+  const logoImg = new Image(); logoImg.src = "/icons/icon-192.png";
   async function exportarImagem(k, botao) {
     if (botao) { botao.disabled = true; botao.dataset.txt = botao.textContent; botao.textContent = "Gerando…"; }
     try {
@@ -1181,8 +1182,8 @@
     const grad = g.createRadialGradient(W, 0, 0, W, 0, 700); grad.addColorStop(0, "rgba(198,243,107,.14)"); grad.addColorStop(1, "rgba(198,243,107,0)");
     g.fillStyle = grad; g.fillRect(0, 0, W, H);
     // Cabeçalho
-    rr(72, 72, 64, 64, 18); g.fillStyle = C.acc; g.fill();
-    text("C", 104, 117, `800 38px ${F.d}`, "#172005", "center");
+    if (logoImg.complete && logoImg.naturalWidth) g.drawImage(logoImg, 72, 72, 64, 64);
+    else { rr(72, 72, 64, 64, 18); g.fillStyle = C.acc; g.fill(); text("C", 104, 117, `800 38px ${F.d}`, "#172005", "center"); }
     text("Cont", 156, 118, `800 40px ${F.d}`, C.txt); const wc = g.measureText("Cont").width;
     text("Ai", 156 + wc, 118, `800 40px ${F.d}`, C.acc);
     text(`RESUMO DE ${nomeMesAno(k).toUpperCase()}`, 72, 210, `600 24px ${F.m}`, C.mut);
