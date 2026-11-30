@@ -10,6 +10,7 @@ Painel pessoal (PWA) para acompanhar o orçamento de dezembro/2026 a dezembro/20
 - **Plano:** os 12 meses de 2027; toque em **Guardei** quando separar o dinheiro da moto e marque cada parcela do notebook como paga.
 - **Renda extra:** lance freelas e escolha se o dinheiro vai para a moto ou fica livre; o painel mostra quantos meses isso adiantou a meta.
 - **Limite da semana:** o que sobra no mês dividido por semana, com barra de progresso.
+- **Contas a pagar:** faturas, assinaturas e boletos com vencimento; já descontam do disponível do mês, avisam no vencimento e, ao marcar como paga, viram gasto e saem do saldo (as recorrentes se repetem no mês seguinte).
 - **Gastos fixos:** contas que se repetem todo mês (ex.: celular R$ 35); dá para adicionar quantos quiser.
 - **Fechamento do mês:** resumo com gasto, sobra, quanto guardou e comparação por categoria com o mês anterior.
 - **Simulador da moto:** Crosser 150, Bros 160 ou outra; parcela, juros, total pago, entrada ideal (parcela até 25% do salário), custos para rodar e se cabe no orçamento.

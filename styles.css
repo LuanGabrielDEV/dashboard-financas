@@ -544,3 +544,11 @@ a { color: inherit; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 .nav-link.nav-desk { display: none; }
 @media (min-width: 900px) { .nav-link.nav-desk { display: flex; } }
+
+/* Contas a pagar */
+.bill .btn-pay { background: var(--text); color: var(--bg); border-color: var(--text); }
+.bill .btn-pay:hover { background: #fff; }
+.bill.vencida .info small { color: var(--neg); }
+.bill.pago .info b, .bill.pago .val { color: var(--faint); text-decoration: line-through; text-decoration-thickness: 1px; }
+.bill .btn { flex: none; }
+@media (max-width: 420px) { .bill .val { font-size: 14px; } }

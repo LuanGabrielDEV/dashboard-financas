@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=12" />
+  <link rel="stylesheet" href="/styles.css?v=13" />
 </head>
 <body>
   <div class="app">
@@ -67,6 +67,7 @@
       <div class="seg" role="tablist" aria-label="Tipo">
         <button type="button" role="tab" data-tipo="gasto" aria-selected="true">Gasto</button>
         <button type="button" role="tab" data-tipo="renda" aria-selected="false">Renda extra</button>
+        <button type="button" role="tab" data-tipo="apagar" aria-selected="false">A pagar</button>
       </div>
       <label class="field">
         <span>Valor</span>
@@ -92,8 +93,12 @@
         <select name="conta"></select>
       </label>
       <label class="field">
-        <span>Data</span>
+        <span id="data-label">Data</span>
         <input name="data" type="date" required />
+      </label>
+      <label class="switch-row field" id="rec-field" hidden>
+        <span><b>Repetir todo mês</b><small class="muted">Para assinaturas: quando pagar, a do mês seguinte já fica anotada.</small></span>
+        <input type="checkbox" class="switch" name="recorrente" />
       </label>
       <p class="form-error" id="gasto-error" role="alert" hidden></p>
       <button class="btn btn-primary" type="submit" id="dlg-submit">Salvar gasto</button>
@@ -128,6 +133,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="/app.js?v=11" defer></script>
+  <script src="/app.js?v=13" defer></script>
 </body>
 </html>
