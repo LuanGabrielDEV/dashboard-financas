@@ -448,3 +448,13 @@ button, input, select { font: inherit; color: inherit; }
   .nav-link { padding: 11px 12px; }
 }
 @media (min-width: 1100px) { .kpis { grid-template-columns: repeat(4, 1fr); } }
+
+/* iPhone: respeitar a barra de status no app instalado */
+:root { --safe-t: env(safe-area-inset-top, 0px); }
+.view { padding-top: calc(20px + var(--safe-t)); }
+@media (min-width: 900px) { .view { padding-top: calc(36px + var(--safe-t)); } .nav { padding-top: calc(28px + var(--safe-t)); } }
+/* Faixa atrás da barra de status do iPhone, para o conteúdo não passar por baixo dela */
+body::before {
+  content: ""; position: fixed; inset: 0 0 auto 0; height: var(--safe-t); z-index: 30;
+  background: rgba(14, 19, 17, .94); backdrop-filter: blur(12px); pointer-events: none;
+}
