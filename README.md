@@ -4,7 +4,8 @@ Painel pessoal (PWA) para acompanhar o orçamento de 2027, a meta da entrada da 
 
 - **Painel:** quanto já foi guardado para a moto, previsão de quando a meta é batida, sobra e gastos do mês, reserva da faculdade e gráficos.
 - **Gastos:** lançamento rápido pelo botão **+**, com categoria e data.
-- **Plano:** os 12 meses de 2027; toque em **Guardei** quando separar o dinheiro da moto.
+- **Notebook:** acompanhamento das parcelas (ex.: 3/12 pagas), próxima parcela e quanto falta.
+- **Plano:** os 12 meses de 2027; toque em **Guardei** quando separar o dinheiro da moto e marque cada parcela do notebook como paga.
 - **Ajustes:** salário, contas fixas, meta, backup (exportar/importar) dos dados.
 
 Os dados ficam salvos só no aparelho (localStorage). Depois da primeira visita o app abre offline e pode ser instalado na tela inicial.

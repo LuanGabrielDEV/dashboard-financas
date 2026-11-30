@@ -18,9 +18,9 @@
 
   const DEFAULTS = {
     settings: {
-      salario: 1411, notebook: 375, notebookParcelas: 12,
-      matricula: 722, matriculaMeses: [0, 6],
-      motoMes: 400, motoJan: 0, meta: 3000, inicial: 0,
+      salario: 1411, notebook: 375, notebookTotal: 12, notebookAntes: 0,
+      matricula: 722, matriculaMeses: [6],
+      motoMes: 400, meta: 3000, inicial: 0,
     },
     real: {},
     gastos: [],
@@ -41,15 +41,24 @@
       if (k === "matriculaMeses") continue;
       s[k] = Math.max(0, Number(s[k]) || 0);
     }
-    s.notebookParcelas = Math.min(12, Math.round(s.notebookParcelas));
+    if (d && d.settings && d.settings.notebookTotal == null && d.settings.notebookParcelas != null) {
+      s.notebookTotal = Math.max(0, Number(d.settings.notebookParcelas) || 0); // dados da versão anterior
+    }
+    delete s.notebookParcelas;
+    s.notebookTotal = Math.min(60, Math.round(s.notebookTotal));
+    s.notebookAntes = Math.min(s.notebookTotal, Math.round(s.notebookAntes));
     s.matriculaMeses = Array.isArray(s.matriculaMeses)
       ? [...new Set(s.matriculaMeses.map(Number).filter((m) => m >= 0 && m < 12))].sort((a, b) => a - b)
-      : [0, 6];
+      : [6];
     const real = {};
     if (d && d.real && typeof d.real === "object") {
       for (const [k, v] of Object.entries(d.real)) {
         const i = Number(k);
-        if (i >= 0 && i < 12 && v && Number.isFinite(Number(v.moto))) real[i] = { moto: Math.max(0, Number(v.moto)) };
+        if (!(i >= 0 && i < 12) || !v || typeof v !== "object") continue;
+        const e = {};
+        if (v.moto != null && v.moto !== "" && Number.isFinite(Number(v.moto))) e.moto = Math.max(0, Number(v.moto));
+        if (v.nb === true) e.nb = true;
+        if (Object.keys(e).length) real[i] = e;
       }
     }
     const gastos = Array.isArray(d && d.gastos) ? d.gastos
@@ -69,21 +78,22 @@
 
   /* ---------- Cálculos ---------- */
   function buildPlan(s) {
-    const reservaMes = s.matriculaMeses.length > 1 ? Math.ceil(s.matricula / 5) : Math.ceil(s.matricula / 11);
+    // Matrícula a cada 6 meses: guarda 1/6 do valor todo mês na reserva da faculdade
+    const reservaMes = s.matriculaMeses.length && s.matricula > 0 ? Math.ceil(s.matricula / 6) : 0;
     const first = s.matriculaMeses[0];
     let saldo = 0, motoPlan = s.inicial;
     return MESES.map((nome, i) => {
-      const notebook = i < s.notebookParcelas ? s.notebook : 0;
+      const notebook = i < nbParcelas2027(s) ? s.notebook : 0;
       const temMatricula = s.matriculaMeses.includes(i);
       // A primeira matrícula do ano (se for em janeiro) sai do salário; as outras saem da reserva.
       const doSalario = temMatricula && i === first && i === 0;
-      const reserva = s.matricula > 0 && i !== 0 ? reservaMes : 0;
-      const moto = i === 0 ? s.motoJan : s.motoMes;
+      const reserva = doSalario ? 0 : reservaMes;
+      const moto = s.motoMes;
       const matricula = temMatricula ? s.matricula : 0;
       const sobra = s.salario - notebook - reserva - moto - (doSalario ? matricula : 0);
       saldo = saldo + reserva - (temMatricula && !doSalario ? matricula : 0);
       motoPlan += moto;
-      return { i, nome, notebook, matricula, doSalario, reserva, moto, sobra, saldoReserva: saldo, motoAcumPlan: motoPlan };
+      return { i, nome, notebook, nbN: nbNumero(s, i), matricula, doSalario, reserva, moto, sobra, saldoReserva: saldo, motoAcumPlan: motoPlan };
     });
   }
   function currentMonthIndex() {
@@ -94,6 +104,26 @@
   }
   const isPreYear = () => new Date().getFullYear() < ANO;
   function realMoto(i) { const r = state.real[i]; return r && Number.isFinite(r.moto) ? r.moto : null; }
+  function setReal(i, patch) {
+    const e = { ...(state.real[i] || {}), ...patch };
+    for (const k of Object.keys(e)) if (e[k] == null || e[k] === false) delete e[k];
+    if (Object.keys(e).length) state.real[i] = e; else delete state.real[i];
+  }
+
+  /* Notebook: parcela de cada mês e quantas já foram pagas */
+  function nbParcelas2027(s) { return Math.max(0, Math.min(12, s.notebookTotal - s.notebookAntes)); }
+  function nbNumero(s, i) { return i < nbParcelas2027(s) ? s.notebookAntes + i + 1 : null; }
+  const nbPago = (i) => !!(state.real[i] && state.real[i].nb);
+  function nbStatus(s) {
+    const n = nbParcelas2027(s);
+    let pagas = s.notebookAntes, prox = null;
+    for (let i = 0; i < n; i++) {
+      if (nbPago(i)) pagas++;
+      else if (prox == null) prox = i;
+    }
+    return { total: s.notebookTotal, pagas, prox, proxNumero: prox == null ? null : nbNumero(s, prox),
+      falta: Math.max(0, s.notebookTotal - pagas) * s.notebook, quitado: s.notebookTotal > 0 && pagas >= s.notebookTotal };
+  }
   function totalGuardado() {
     let t = state.settings.inicial;
     for (let i = 0; i < 12; i++) t += realMoto(i) ?? 0;
@@ -238,8 +268,12 @@
 
     const proximos = [];
     for (const i of s.matriculaMeses) if (i >= now) proximos.push({ i, t: "Matrícula da faculdade", d: plan[i].doSalario ? "Sai do salário" : "Paga com a reserva", v: s.matricula });
-    const parcelasRest = Math.max(0, s.notebookParcelas - now);
-    if (parcelasRest) proximos.push({ i: now, t: "Parcela do notebook", d: `${parcelasRest} ${parcelasRest === 1 ? "parcela restante" : "parcelas restantes"}`, v: s.notebook });
+    const nb = nbStatus(s);
+    if (nb.prox != null) {
+      const rest = nb.total - nb.pagas;
+      proximos.push({ i: nb.prox, t: `Parcela ${nb.proxNumero}/${nb.total} do notebook`,
+        d: !isPreYear() && nb.prox < now ? "Em atraso" : `${rest} ${rest === 1 ? "parcela restante" : "parcelas restantes"}`, v: s.notebook });
+    }
     const idxMeta = MESES.findIndex((n) => previsao.startsWith(n));
     if (idxMeta >= 0) proximos.push({ i: idxMeta, t: "Entrada da moto pronta", d: `Meta de ${brl(s.meta)}`, v: null });
     proximos.sort((a, b) => a.i - b.i);
@@ -286,6 +320,8 @@
             <div class="k-value">${brl(m.saldoReserva)}</div><div class="k-foot">Previsto em ${MES_CURTO[now]}</div></section>
         </div>
 
+        ${s.notebookTotal ? notebookCard(s, nb, now) : ""}
+
         <section class="card span-2" aria-labelledby="h-evol">
           <div class="card-head"><h2 id="h-evol">Dinheiro da moto ao longo do ano</h2><small>real × planejado</small></div>
           ${lineChart(plan)}
@@ -305,6 +341,34 @@
             : `<div class="empty"><b>Nenhum gasto ainda</b>Toque no <b style="display:inline;font-size:inherit">+</b> para lançar o primeiro.</div>`}
         </section>
       </div>`;
+    view.querySelectorAll("[data-nb-pay]").forEach((b) => b.addEventListener("click", () => {
+      const i = Number(b.dataset.nbPay);
+      setReal(i, { nb: true }); save(); renderPainel();
+      const st = nbStatus(state.settings);
+      toast(st.quitado ? "Notebook quitado! 🎉" : `Parcela ${nbNumero(state.settings, i)}/${st.total} paga`);
+    }));
+  }
+
+  function notebookCard(s, nb, now) {
+    const segs = [];
+    for (let k = 1; k <= nb.total; k++) {
+      const i = k - s.notebookAntes - 1; // mês de 2027 desta parcela (negativo = antes de 2027)
+      const pago = k <= s.notebookAntes || (i >= 0 && i < 12 && nbPago(i));
+      const quando = i < 0 ? "antes de 2027" : i < 12 ? `${MESES[i]}/${ANO}` : "depois de 2027";
+      const cls = pago ? "pago" : i === nb.prox ? (!isPreYear() && i < now ? "atraso" : "prox") : "";
+      segs.push(`<span class="nb-seg ${cls}" title="Parcela ${k}/${nb.total} · ${quando}${pago ? " · paga" : ""}"></span>`);
+    }
+    const atrasada = nb.prox != null && !isPreYear() && nb.prox < now;
+    return `<section class="card span-2 nb-card" aria-labelledby="h-nb">
+      <div class="card-head"><h2 id="h-nb">💻 Notebook</h2><span class="nb-count mono"><b>${nb.pagas}</b>/${nb.total} pagas</span></div>
+      <div class="nb-track" style="grid-template-columns:repeat(${nb.total},1fr)" role="img" aria-label="${nb.pagas} de ${nb.total} parcelas pagas">${segs.join("")}</div>
+      <div class="nb-foot">
+        <div>${nb.quitado ? "🎉 <b>Notebook quitado!</b>"
+          : nb.prox != null ? `Próxima: <b>${nb.proxNumero}/${nb.total}</b> em ${MESES[nb.prox]}${atrasada ? ' · <span class="neg">em atraso</span>' : ""}<br><span class="muted">Falta pagar ${brl(nb.falta)}</span>`
+          : `<span class="muted">As parcelas restantes ficam para depois de ${ANO}.</span>`}</div>
+        ${nb.prox != null ? `<button class="btn btn-sm" type="button" data-nb-pay="${nb.prox}">✓ Paguei a ${nb.proxNumero}/${nb.total}</button>` : ""}
+      </div>
+    </section>`;
   }
 
   let filtroMes = null;
@@ -367,12 +431,13 @@
             ${m.i === now ? `<span class="tag now">agora</span>` : done ? `<span class="tag done">guardado ✓</span>` : `<span class="tag">${MES_CURTO[m.i]}</span>`}</div>
           <div class="rows">
             <div><span class="muted">Salário</span><span class="mono">${brl(s.salario)}</span></div>
-            ${m.notebook ? `<div><span class="muted">Notebook</span><span class="mono">−${brl(m.notebook)}</span></div>` : ""}
+            ${m.notebook ? `<div><span class="muted">Notebook <span class="mono">${m.nbN}/${s.notebookTotal}</span></span><span class="mono">−${brl(m.notebook)}</span></div>` : ""}
             ${m.matricula ? `<div><span class="muted">Matrícula ${m.doSalario ? "(do salário)" : "(da reserva)"}</span><span class="mono">${m.doSalario ? "−" : ""}${brl(m.matricula)}</span></div>` : ""}
             ${m.reserva ? `<div><span class="muted">Reserva faculdade</span><span class="mono">−${brl(m.reserva)}</span></div>` : ""}
             <div><span class="muted">Guardar p/ moto</span><span class="mono">−${brl(m.moto)}</span></div>
             <div class="total"><span>Sobra livre</span><span class="mono">${brl(m.sobra)}</span></div>
           </div>
+          ${m.notebook ? `<button type="button" class="chip nb-chip" data-nb="${m.i}" aria-pressed="${nbPago(m.i)}">${nbPago(m.i) ? `✓ Parcela ${m.nbN}/${s.notebookTotal} paga` : `💻 Marcar parcela ${m.nbN}/${s.notebookTotal} como paga`}</button>` : ""}
           <div class="saved">
             <div class="money-input"><span>R$</span><input inputmode="decimal" data-real="${m.i}" value="${moneyStr(r)}" placeholder="${moneyStr(m.moto)}" aria-label="Quanto guardou em ${m.nome}"/></div>
             ${done ? `<button class="btn btn-sm" type="button" data-undo="${m.i}">Desfazer</button>`
@@ -383,18 +448,23 @@
 
     view.querySelectorAll("[data-guardei]").forEach((b) => b.addEventListener("click", () => {
       const i = Number(b.dataset.guardei);
-      state.real[i] = { moto: plan[i].moto }; save(); renderPlano(); toast(`Boa! ${brl(plan[i].moto)} guardados em ${MESES[i]}`);
+      setReal(i, { moto: plan[i].moto }); save(); renderPlano(); toast(`Boa! ${brl(plan[i].moto)} guardados em ${MESES[i]}`);
     }));
     view.querySelectorAll("[data-undo]").forEach((b) => b.addEventListener("click", () => {
-      delete state.real[Number(b.dataset.undo)]; save(); renderPlano();
+      setReal(Number(b.dataset.undo), { moto: null }); save(); renderPlano();
+    }));
+    view.querySelectorAll("[data-nb]").forEach((b) => b.addEventListener("click", () => {
+      const i = Number(b.dataset.nb), pago = !nbPago(i);
+      setReal(i, { nb: pago }); save(); renderPlano();
+      toast(pago ? `Parcela ${nbNumero(state.settings, i)}/${state.settings.notebookTotal} marcada como paga` : "Parcela desmarcada");
     }));
     view.querySelectorAll("[data-real]").forEach((inp) => inp.addEventListener("change", () => {
       const i = Number(inp.dataset.real);
-      if (inp.value.trim() === "") delete state.real[i];
+      if (inp.value.trim() === "") setReal(i, { moto: null });
       else {
         const v = parseMoney(inp.value);
         if (!Number.isFinite(v) || v < 0) { toast("Valor inválido"); inp.value = moneyStr(realMoto(i)); return; }
-        state.real[i] = { moto: v };
+        setReal(i, { moto: v });
       }
       save(); renderPlano(); toast("Atualizado");
     }));
@@ -412,19 +482,20 @@
           <div class="settings-grid">
             ${money("salario", "Salário mensal")}
             ${money("notebook", "Parcela do notebook")}
-            <label class="field"><span>Parcelas do notebook em ${ANO} (a partir de janeiro)</span>
-              <input name="notebookParcelas" type="number" min="0" max="12" value="${s.notebookParcelas}" /></label>
+            <label class="field"><span>Total de parcelas do notebook</span>
+              <input name="notebookTotal" type="number" min="0" max="60" value="${s.notebookTotal}" /></label>
+            <label class="field"><span>Parcelas já pagas antes de ${ANO}</span>
+              <input name="notebookAntes" type="number" min="0" max="60" value="${s.notebookAntes}" /></label>
             ${money("matricula", "Matrícula da faculdade")}
           </div>
           <fieldset class="field"><legend>Meses da matrícula</legend>
             <div class="chips">${MES_CURTO.map((n, i) => `<button type="button" class="chip" data-mm="${i}" aria-pressed="${s.matriculaMeses.includes(i)}">${n}</button>`).join("")}</div>
-            <p class="hint">A matrícula de janeiro sai do salário; nos outros meses você guarda um pouco para pagar a próxima.</p>
+            <p class="hint">Todo mês você guarda 1/6 da matrícula na reserva, e ela paga a matrícula quando vencer.</p>
           </fieldset>
           <div class="card-head" style="margin-top:8px"><h2>Meta da moto</h2></div>
           <div class="settings-grid">
             ${money("meta", "Valor da entrada")}
             ${money("motoMes", "Guardar por mês")}
-            ${money("motoJan", "Guardar em janeiro", "Em janeiro a matrícula aperta o mês.")}
             ${money("inicial", "Já guardado antes de 2027")}
           </div>
           <p class="form-error" id="cfg-error" role="alert" hidden></p>
@@ -454,14 +525,15 @@
       const err = form.querySelector("#cfg-error");
       const fd = new FormData(form);
       const next = { ...s, matriculaMeses: meses };
-      for (const k of ["salario", "notebook", "matricula", "meta", "motoMes", "motoJan", "inicial"]) {
+      for (const k of ["salario", "notebook", "matricula", "meta", "motoMes", "inicial"]) {
         const v = parseMoney(fd.get(k));
         if (!Number.isFinite(v) || v < 0) { err.textContent = "Confira os valores: use só números (ex.: 1411 ou 12,50)."; err.hidden = false; return; }
         next[k] = v;
       }
-      const p = Number(fd.get("notebookParcelas"));
-      if (!Number.isInteger(p) || p < 0 || p > 12) { err.textContent = "Parcelas do notebook: um número de 0 a 12."; err.hidden = false; return; }
-      next.notebookParcelas = p;
+      const tot = Number(fd.get("notebookTotal")), antes = Number(fd.get("notebookAntes"));
+      if (!Number.isInteger(tot) || tot < 0 || tot > 60) { err.textContent = "Total de parcelas do notebook: um número de 0 a 60."; err.hidden = false; return; }
+      if (!Number.isInteger(antes) || antes < 0 || antes > tot) { err.textContent = "Parcelas já pagas: de 0 até o total de parcelas."; err.hidden = false; return; }
+      next.notebookTotal = tot; next.notebookAntes = antes;
       err.hidden = true;
       state.settings = next; save(); toast("Ajustes salvos");
     });
