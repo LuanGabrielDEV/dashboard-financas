@@ -1,4 +1,4 @@
-/* Meu Plano 2027 — painel financeiro pessoal (PWA, dados só no aparelho) */
+/* ContAi — painel financeiro pessoal (PWA, dados só no aparelho) */
 (() => {
   "use strict";
 
@@ -44,7 +44,9 @@
     gastos: [],
     rendas: [],
     fixos: [{ id: "fx-celular", desc: "Celular", valor: 35, cat: "celular" }],
+    contas: [],
   };
+  const ICONES_CONTA = ["🏦", "💳", "💵", "🐷", "🏍️", "📱"];
 
   /* ---------- Estado ---------- */
   const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -98,16 +100,20 @@
     const txt = (v, n = 60) => String(v == null ? "" : v).slice(0, n);
     const gastos = (Array.isArray(d.gastos) ? d.gastos : [])
       .filter((g) => g && isISO(g.data) && Number.isFinite(Number(g.valor)))
-      .map((g) => ({ id: txt(g.id || uid(), 40), data: g.data, desc: txt(g.desc), cat: catById(g.cat).id, valor: Math.max(0, Number(g.valor)) }));
+      .map((g) => ({ id: txt(g.id || uid(), 40), data: g.data, desc: txt(g.desc), cat: catById(g.cat).id, valor: Math.max(0, Number(g.valor)), ...(g.contaId ? { contaId: txt(g.contaId, 40) } : {}) }));
     const rendas = (Array.isArray(d.rendas) ? d.rendas : [])
       .filter((r) => r && isISO(r.data) && Number.isFinite(Number(r.valor)))
-      .map((r) => ({ id: txt(r.id || uid(), 40), data: r.data, desc: txt(r.desc), valor: Math.max(0, Number(r.valor)), destino: r.destino === "livre" ? "livre" : "moto" }));
+      .map((r) => ({ id: txt(r.id || uid(), 40), data: r.data, desc: txt(r.desc), valor: Math.max(0, Number(r.valor)), destino: r.destino === "livre" ? "livre" : "moto", ...(r.contaId ? { contaId: txt(r.contaId, 40) } : {}) }));
     const fixos = Array.isArray(d.fixos)
       ? d.fixos.filter((f) => f && Number.isFinite(Number(f.valor)))
         .map((f) => ({ id: txt(f.id || uid(), 40), desc: txt(f.desc, 40), valor: Math.max(0, Number(f.valor)), cat: catById(f.cat).id }))
       : clone(DEFAULTS.fixos);
     const prefs = { som: !(d.prefs && d.prefs.som === false) };
-    return { v: 3, settings: s, sim, prefs, real, gastos, rendas, fixos };
+    const contas = (Array.isArray(d.contas) ? d.contas : [])
+      .filter((c) => c && Number.isFinite(Number(c.saldo)))
+      .map((c) => ({ id: txt(c.id || uid(), 40), nome: txt(c.nome, 30) || "Conta", ico: ICONES_CONTA.includes(c.ico) ? c.ico : "🏦",
+        saldo: Math.round(Number(c.saldo) * 100) / 100, atualizado: isISO(c.atualizado) ? c.atualizado : todayISO() }));
+    return { v: 3, settings: s, sim, prefs, real, gastos, rendas, fixos, contas };
   }
   let state = load();
   function save() {
@@ -341,24 +347,36 @@
     const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z");
     const ev = [];
     const add = (data, hora, titulo, desc, alarme, rrule) => {
-      ev.push(["BEGIN:VEVENT", `UID:${uid()}@meu-plano-2027`, `DTSTAMP:${stamp}`,
+      ev.push(["BEGIN:VEVENT", `UID:${uid()}@contai`, `DTSTAMP:${stamp}`,
         `DTSTART:${data}T${hora}00`, `DTEND:${data}T${hora.slice(0, 2)}3000`,
         `SUMMARY:${titulo}`, `DESCRIPTION:${desc}`, ...(rrule ? [rrule] : []),
         "BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${titulo}`, `TRIGGER:${alarme}`, "END:VALARM", "END:VEVENT"].join("\r\n"));
     };
     const ymd = (k, dia) => `${PER[k].a}${pad(PER[k].m + 1)}${pad(dia)}`;
-    if (s.motoMes > 0) add(ymd(0, s.diaSalario), "0900", `Separar ${brl(s.motoMes)} para a moto`, "Depois marque Guardei no app Meu Plano 2027.", "PT0M", `RRULE:FREQ=MONTHLY;COUNT=${N}`);
+    if (s.motoMes > 0) add(ymd(0, s.diaSalario), "0900", `Separar ${brl(s.motoMes)} para a moto`, "Depois marque Guardei no ContAi.", "PT0M", `RRULE:FREQ=MONTHLY;COUNT=${N}`);
     plan.forEach((m) => {
       if (m.notebook && !nbPago(m.i)) add(ymd(m.i, s.diaNotebook), "0900", `Parcela ${m.nbN}/${s.notebookTotal} do notebook - ${brl(m.notebook)}`, "Depois marque como paga no app.", "-P1D");
       if (m.matricula) add(ymd(m.i, s.diaMatricula), "0900", `Matrícula da faculdade - ${brl(m.matricula)}`, "Paga com a reserva da faculdade.", "-P3D");
     });
     add(ymd(0, 31), "2000", "Fechamento do mês", "Abra o app e veja o resumo do mês.", "PT0M", `RRULE:FREQ=MONTHLY;BYMONTHDAY=-1;COUNT=${N}`);
-    return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Meu Plano 2027//PT-BR", "CALSCALE:GREGORIAN", ...ev, "END:VCALENDAR"].join("\r\n");
+    return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//ContAi//PT-BR", "CALSCALE:GREGORIAN", ...ev, "END:VCALENDAR"].join("\r\n");
   }
   function baixar(nome, conteudo, tipo) {
     const blob = new Blob([conteudo], { type: tipo });
     const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: nome });
     document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
+
+  /* ---------- Contas e saldo ---------- */
+  const contaById = (id) => state.contas.find((c) => c.id === id);
+  const saldoTotal = () => state.contas.reduce((t, c) => t + c.saldo, 0);
+  function moverSaldo(contaId, delta) {
+    const c = contaById(contaId); if (!c) return;
+    c.saldo = Math.round((c.saldo + delta) * 100) / 100; c.atualizado = todayISO();
+  }
+  function haQuanto(iso) {
+    const dias = Math.round((new Date(todayISO()) - new Date(iso)) / 864e5);
+    return dias <= 0 ? "hoje" : dias === 1 ? "ontem" : `há ${dias} dias`;
   }
 
   /* ---------- Tela: Painel ---------- */
@@ -394,7 +412,7 @@
     const semPct = sem.limite ? sem.gasto / sem.limite : 0;
 
     view.innerHTML = `
-      ${pageHead(isPreYear() ? "Começa em dezembro" : nomeMes(now) + " · " + anoMes(now), "Meu plano 2027")}
+      ${pageHead(isPreYear() ? "Começa em dezembro" : nomeMes(now) + " · " + anoMes(now), 'Cont<span class="ai">Ai</span>')}
 
       ${lembretes.length ? `<section class="reminders" aria-label="Lembretes">${lembretes.map((l) => `
         <div class="reminder ${l.tipo}"><span class="r-ico">${l.tipo === "atraso" ? "⚠️" : "🔔"}</span><span class="r-txt">${esc(l.txt)}</span>
@@ -423,6 +441,8 @@
           ${bar(semPct, semPct > 1 ? "over" : semPct > 0.8 ? "warn" : "")}
           <div class="week-foot muted"><span>Gasto: <b class="mono">${brl(sem.gasto)}</b></span><span>Limite: <b class="mono">${brl0(sem.limite)}</b></span></div>
         </section>
+
+        ${saldoCard(r)}
 
         <div class="grid kpis span-2">
           <section class="card kpi"><div class="k-label"><span class="dot" style="background:#93A39A"></span>Sobra em ${curto(now)}</div>
@@ -489,10 +509,43 @@
       setReal(i, { moto: plan[i].moto }); save(); renderPainel(); celebrarGuardado(antes, plan[i].moto);
     }));
     view.querySelector("[data-add-renda]").addEventListener("click", () => openDialog("renda"));
+    view.querySelectorAll("[data-conta-nova]").forEach((b) => b.addEventListener("click", () => openConta(null)));
+    view.querySelectorAll("[data-conta]").forEach((b) => b.addEventListener("click", () => openConta(b.dataset.conta)));
     view.querySelectorAll("[data-add]").forEach((b) => b.addEventListener("click", () => openDialog(b.dataset.add)));
     const vt = view.querySelector("[data-ver-tudo]");
     if (vt) vt.addEventListener("click", () => { aba = "tudo"; filtroMes = "todos"; });
     view.querySelectorAll("[data-goto-mes]").forEach((b) => b.addEventListener("click", () => { filtroMes = b.dataset.gotoMes; location.hash = "#gastos"; }));
+  }
+
+  function saldoCard(r) {
+    if (!state.contas.length) {
+      return `<section class="card span-2 saldo saldo-vazio" aria-labelledby="h-saldo">
+        <div><h2 id="h-saldo">💰 Saldo nas contas</h2>
+        <p class="muted">Cadastre suas contas (banco, carteira, poupança da moto…) para ver quanto você tem no total.</p></div>
+        <button class="btn btn-sm btn-in" type="button" data-conta-nova>+ Adicionar conta</button>
+      </section>`;
+    }
+    const total = saldoTotal();
+    const posit = state.contas.filter((c) => c.saldo > 0).reduce((t, c) => t + c.saldo, 0) || 1;
+    // Indicativo: o saldo cobre o que ainda pode ser gasto no mês?
+    const folga = total - Math.max(0, r.disponivel);
+    const status = total < 0 ? { cls: "bad", txt: "Saldo negativo" }
+      : folga < 0 ? { cls: "warn", txt: "Saldo abaixo do planejado para o mês" }
+      : { cls: "ok", txt: "Saldo cobre o mês" };
+    return `<section class="card span-2 saldo" aria-labelledby="h-saldo">
+      <div class="card-head"><h2 id="h-saldo">💰 Saldo total</h2><span class="saldo-status ${status.cls}">${status.txt}</span></div>
+      <div class="saldo-big mono ${total < 0 ? "neg" : ""}" data-count="${total}">${brl(total)}</div>
+      <div class="saldo-bar" aria-hidden="true">${state.contas.filter((c) => c.saldo > 0).map((c, k) =>
+        `<span style="flex:${c.saldo / posit};background:${["#C6F36B", "#5ECBB9", "#F5C35B", "#8FB8FF", "#E58BD4", "#FF8F6B"][k % 6]}"></span>`).join("")}</div>
+      <ul class="contas">${state.contas.map((c, k) => `<li>
+        <button type="button" class="conta" data-conta="${esc(c.id)}">
+          <span class="conta-ico" style="--cor:${["#C6F36B", "#5ECBB9", "#F5C35B", "#8FB8FF", "#E58BD4", "#FF8F6B"][k % 6]}">${c.ico}</span>
+          <span class="conta-info"><b>${esc(c.nome)}</b><small>atualizado ${haQuanto(c.atualizado)}</small></span>
+          <span class="conta-val mono ${c.saldo < 0 ? "neg" : ""}">${brl(c.saldo)}</span>
+        </button></li>`).join("")}
+        <li><button type="button" class="conta conta-add" data-conta-nova><span class="conta-ico">＋</span><span class="conta-info"><b>Adicionar conta</b><small>banco, carteira, poupança…</small></span></button></li>
+      </ul>
+    </section>`;
   }
 
   function ultimosCard() {
@@ -552,7 +605,7 @@
         <div><small class="muted">Renda extra</small><b class="mono">${brl(r.rendaLivre + r.rendaMoto)}</b></div>
       </div>
       ${!compacto && cats.length ? `<ul class="cat-list fech-cats">${cats.sort((a, b) => b.v - a.v).map((c) => `<li><span class="dot" style="background:${c.color}"></span>${c.label}<span class="v">${brl(c.v)}</span>${delta(c.v, c.va)}</li>`).join("")}</ul>` : ""}
-      ${compacto ? `<button class="btn btn-sm" type="button" data-goto-mes="${i}" style="margin-top:12px">Ver detalhes</button>` : ant ? `<p class="hint">▲▼ comparado com ${nomeMes(i - 1).toLowerCase()}.</p>` : ""}
+      ${compacto ? `<button class="btn btn-sm" type="button" data-goto-mes="${i}" style="margin-top:12px">Ver detalhes</button>` : `${ant ? `<p class="hint">▲▼ comparado com ${nomeMes(i - 1).toLowerCase()}.</p>` : ""}<button class="btn btn-sm" type="button" data-export="${i}" style="margin-top:12px">📷 Exportar imagem do fechamento</button>`}
     </section>`;
   }
 
@@ -584,6 +637,7 @@
         <div class="toolbar-actions">
           <button class="btn btn-sm btn-out" type="button" data-add="gasto">− Gasto</button>
           <button class="btn btn-sm btn-in" type="button" data-add="renda">+ Renda</button>
+          <button class="btn btn-sm" type="button" data-export="${todos ? currentMonthIndex() : i}" aria-label="Exportar imagem do mês">📷 Imagem</button>
         </div>
       </div>
 
@@ -605,6 +659,7 @@
     view.querySelectorAll("[data-add]").forEach((b) => b.addEventListener("click", () => openDialog(b.dataset.add)));
     bindExtrato(renderGastos);
     bindFixos(renderGastos);
+    view.querySelectorAll("[data-export]").forEach((b) => b.addEventListener("click", () => exportarImagem(Number(b.dataset.export), b)));
   }
 
   /** Lista única de gastos (−) e renda extra (+), do mais recente para o mais antigo */
@@ -617,13 +672,13 @@
   function linhaExtrato(it, comApagar = true) {
     if (it.tipo === "renda") {
       return `<li class="tx tx-in"><span class="cat-ico">💼</span>
-        <div class="info"><b>${esc(it.desc)}</b><small>Renda extra · ${it.destino === "moto" ? "🏍️ para a moto" : "livre no mês"} · ${fmtDate(it.data)}</small></div>
+        <div class="info"><b>${esc(it.desc)}</b><small>Renda extra · ${it.destino === "moto" ? "🏍️ para a moto" : "livre no mês"} · ${fmtDate(it.data)}${contaById(it.contaId) ? " · " + esc(contaById(it.contaId).nome) : ""}</small></div>
         <span class="val">+${brl(it.valor)}</span>
         ${comApagar ? `<button class="icon-btn" type="button" data-del-renda="${esc(it.id)}" aria-label="Apagar ${esc(it.desc)}">${lixo}</button>` : ""}</li>`;
     }
     const c = catById(it.cat);
     return `<li class="tx tx-out"><span class="cat-ico" style="background:${c.color}22">${c.ico}</span>
-      <div class="info"><b>${esc(it.desc)}</b><small>${c.label} · ${fmtDate(it.data)}</small></div>
+      <div class="info"><b>${esc(it.desc)}</b><small>${c.label} · ${fmtDate(it.data)}${contaById(it.contaId) ? " · " + esc(contaById(it.contaId).nome) : ""}</small></div>
       <span class="val">−${brl(it.valor)}</span>
       ${comApagar ? `<button class="icon-btn" type="button" data-del="${esc(it.id)}" aria-label="Apagar ${esc(it.desc)}">${lixo}</button>` : ""}</li>`;
   }
@@ -642,12 +697,14 @@
     view.querySelectorAll("[data-del]").forEach((b) => b.addEventListener("click", () => {
       const g = state.gastos.find((x) => x.id === b.dataset.del);
       if (!g || !confirm(`Apagar "${g.desc}" (${brl(g.valor)})?`)) return;
-      state.gastos = state.gastos.filter((x) => x.id !== g.id); save(); rerender(); Sfx.play("pop"); toast("Gasto apagado");
+      if (g.contaId) moverSaldo(g.contaId, g.valor);
+      state.gastos = state.gastos.filter((x) => x.id !== g.id); save(); rerender(); Sfx.play("pop"); toast(g.contaId && contaById(g.contaId) ? "Gasto apagado e saldo devolvido" : "Gasto apagado");
     }));
     view.querySelectorAll("[data-del-renda]").forEach((b) => b.addEventListener("click", () => {
       const g = state.rendas.find((x) => x.id === b.dataset.delRenda);
       if (!g || !confirm(`Apagar "${g.desc}" (${brl(g.valor)})?`)) return;
-      state.rendas = state.rendas.filter((x) => x.id !== g.id); save(); rerender(); toast("Renda apagada");
+      if (g.contaId) moverSaldo(g.contaId, -g.valor);
+      state.rendas = state.rendas.filter((x) => x.id !== g.id); save(); rerender(); Sfx.play("pop"); toast("Renda apagada");
     }));
     view.querySelectorAll("[data-aba-go]").forEach((b) => b.addEventListener("click", () => { aba = b.dataset.abaGo; filtroMes = filtroMes ?? String(currentMonthIndex()); location.hash === "#gastos" ? renderGastos() : (location.hash = "#gastos"); }));
   }
@@ -963,8 +1020,8 @@
     });
     view.querySelector("#som").addEventListener("change", (e) => { state.prefs.som = e.target.checked; save(); if (e.target.checked) Sfx.play("coin"); });
     view.querySelector("#som-teste").addEventListener("click", () => { Sfx.play("success", true); confete(60); });
-    view.querySelector("#ics").addEventListener("click", () => { baixar("lembretes-plano-2027.ics", gerarICS(), "text/calendar;charset=utf-8"); toast("Lembretes gerados"); });
-    view.querySelector("#exp").addEventListener("click", () => baixar(`meu-plano-2027-${todayISO()}.json`, JSON.stringify(state, null, 2), "application/json"));
+    view.querySelector("#ics").addEventListener("click", () => { baixar("lembretes-contai.ics", gerarICS(), "text/calendar;charset=utf-8"); toast("Lembretes gerados"); });
+    view.querySelector("#exp").addEventListener("click", () => baixar(`contai-backup-${todayISO()}.json`, JSON.stringify(state, null, 2), "application/json"));
     view.querySelector("#imp").addEventListener("change", async (e) => {
       const f = e.target.files[0]; if (!f) return;
       try {
@@ -1008,6 +1065,10 @@
     gForm.data.value = todayISO();
     catSel = "transporte"; destino = "moto";
     press("cat", catSel); press("destino", destino);
+    const sel = gForm.conta, campo = document.getElementById("conta-field");
+    campo.hidden = !state.contas.length;
+    sel.innerHTML = state.contas.map((c) => `<option value="${esc(c.id)}">${c.ico} ${esc(c.nome)} · ${brl(c.saldo)}</option>`).join("")
+      + `<option value="">Não mexer no saldo</option>`;
     setTipo(t);
     document.getElementById("gasto-error").hidden = true;
     if (typeof dlg.showModal === "function") dlg.showModal(); else dlg.setAttribute("open", "");
@@ -1027,8 +1088,11 @@
     if (!desc) return fail("Escreva uma descrição curta.", gForm.desc);
     if (!isISO(data)) return fail("Escolha a data.");
     const antes = totalGuardado();
-    if (tipo === "gasto") state.gastos.push({ id: uid(), data, desc, cat: catSel, valor });
-    else state.rendas.push({ id: uid(), data, desc, valor, destino });
+    const contaId = gForm.conta && gForm.conta.value ? gForm.conta.value : null;
+    const extra = contaId ? { contaId } : {};
+    if (tipo === "gasto") state.gastos.push({ id: uid(), data, desc, cat: catSel, valor, ...extra });
+    else state.rendas.push({ id: uid(), data, desc, valor, destino, ...extra });
+    if (contaId) moverSaldo(contaId, tipo === "gasto" ? -valor : valor);
     save(); dlg.close();
     if (tipo === "gasto") { Sfx.play("pop"); toast(`Gasto de ${brl(valor)} anotado`); }
     else if (destino === "moto") setTimeout(() => celebrarGuardado(antes, valor, true), 60);
@@ -1038,6 +1102,135 @@
     render();
   });
   document.getElementById("fab").addEventListener("click", () => openDialog(location.hash === "#gastos" && aba === "rendas" ? "renda" : "gasto"));
+
+  /* ---------- Diálogo de conta ---------- */
+  const cDlg = document.getElementById("conta-dialog");
+  const cForm = document.getElementById("conta-form");
+  let contaEditando = null, icoSel = "🏦";
+  cForm.querySelector("#ico-chips").innerHTML = ICONES_CONTA.map((i) => `<button type="button" class="chip ico-chip" data-ico="${i}" aria-pressed="false">${i}</button>`).join("");
+  const marcaIco = () => cForm.querySelectorAll("[data-ico]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.ico === icoSel)));
+  cForm.querySelector("#ico-chips").addEventListener("click", (e) => { const b = e.target.closest("[data-ico]"); if (!b) return; icoSel = b.dataset.ico; marcaIco(); Sfx.play("tap"); });
+  function openConta(id) {
+    const c = id ? contaById(id) : null;
+    contaEditando = c ? c.id : null;
+    cForm.reset();
+    cForm.nome.value = c ? c.nome : "";
+    cForm.saldo.value = c ? moneyStr(c.saldo) : "";
+    icoSel = c ? c.ico : "🏦"; marcaIco();
+    cDlg.querySelector("#conta-title").textContent = c ? "Editar conta" : "Nova conta";
+    cDlg.querySelector("#conta-del").hidden = !c;
+    cDlg.querySelector("#conta-hint").textContent = c ? `Atualizado ${haQuanto(c.atualizado)}. Ajuste o saldo para ficar igual ao do app do banco.` : "Coloque o saldo que aparece hoje no app do banco ou o dinheiro que tem na carteira.";
+    document.getElementById("conta-error").hidden = true;
+    cDlg.showModal ? cDlg.showModal() : cDlg.setAttribute("open", "");
+    Sfx.play("whoosh");
+    setTimeout(() => (c ? cForm.saldo : cForm.nome).focus(), 50);
+  }
+  cDlg.querySelector("[data-close]").addEventListener("click", () => cDlg.close());
+  cDlg.addEventListener("click", (e) => { if (e.target === cDlg) cDlg.close(); });
+  cForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const err = document.getElementById("conta-error");
+    const nome = cForm.nome.value.trim();
+    const saldo = parseMoney(cForm.saldo.value);
+    if (!nome) { err.textContent = "Dê um nome para a conta (ex.: Nubank)."; err.hidden = false; Sfx.play("erro"); return; }
+    if (!Number.isFinite(saldo)) { err.textContent = "Digite o saldo (pode ser 0 ou negativo, ex.: -50)."; err.hidden = false; Sfx.play("erro"); return; }
+    const c = contaEditando ? contaById(contaEditando) : null;
+    if (c) Object.assign(c, { nome, saldo, ico: icoSel, atualizado: todayISO() });
+    else state.contas.push({ id: uid(), nome, saldo, ico: icoSel, atualizado: todayISO() });
+    save(); cDlg.close(); Sfx.play("coin"); toast(c ? "Saldo atualizado" : `${nome} adicionada 💰`); render();
+  });
+  cDlg.querySelector("#conta-del").addEventListener("click", () => {
+    const c = contaById(contaEditando); if (!c) return;
+    if (!confirm(`Remover a conta "${c.nome}"? Os lançamentos continuam salvos.`)) return;
+    state.contas = state.contas.filter((x) => x.id !== c.id);
+    save(); cDlg.close(); Sfx.play("pop"); toast("Conta removida"); render();
+  });
+
+  /* ---------- Exportar imagem (resumo do mês em PNG) ---------- */
+  async function exportarImagem(k, botao) {
+    if (botao) { botao.disabled = true; botao.dataset.txt = botao.textContent; botao.textContent = "Gerando…"; }
+    try {
+      try { await Promise.all(["800 40px 'Bricolage Grotesque'", "500 20px 'DM Sans'", "600 20px 'JetBrains Mono'"].map((f) => document.fonts.load(f))); } catch { /* usa fonte do sistema */ }
+      const cv = desenharResumo(k);
+      const blob = await new Promise((res) => cv.toBlob(res, "image/png"));
+      const nome = `contai-${monthPrefix(k)}.png`;
+      const file = new File([blob], nome, { type: "image/png" });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file], title: `ContAi · ${nomeMesAno(k)}` }); Sfx.play("coin"); return; }
+        catch (e) { if (e && e.name === "AbortError") return; }
+      }
+      baixar(nome, blob, "image/png"); Sfx.play("coin"); toast("Imagem salva 📷");
+    } catch { Sfx.play("erro"); toast("Não consegui gerar a imagem"); }
+    finally { if (botao) { botao.disabled = false; botao.textContent = botao.dataset.txt; } }
+  }
+  function desenharResumo(k) {
+    const W = 1080, H = 1350, cv = document.createElement("canvas");
+    cv.width = W; cv.height = H;
+    const g = cv.getContext("2d");
+    const F = { d: "'Bricolage Grotesque', system-ui, sans-serif", b: "'DM Sans', system-ui, sans-serif", m: "'JetBrains Mono', ui-monospace, monospace" };
+    const C = { bg: "#0E1311", card: "#161D1A", line: "#2A3530", txt: "#EEF3EF", mut: "#93A39A", acc: "#C6F36B", coral: "#FF8F6B", teal: "#5ECBB9", amber: "#F5C35B", neg: "#FF6B6B" };
+    const rr = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+    const card = (x, y, w, h) => { rr(x, y, w, h, 28); g.fillStyle = C.card; g.fill(); g.strokeStyle = C.line; g.lineWidth = 2; g.stroke(); };
+    const text = (t, x, y, font, cor, al = "left") => { g.font = font; g.fillStyle = cor; g.textAlign = al; g.fillText(t, x, y); };
+    const corta = (t, max, font) => { g.font = font; if (g.measureText(t).width <= max) return t; while (t.length && g.measureText(t + "…").width > max) t = t.slice(0, -1); return t + "…"; };
+
+    const plan = buildPlan(state.settings), r = resumoMes(plan, k);
+    const entrou = r.rendaLivre + r.rendaMoto;
+    // Fundo com brilho
+    g.fillStyle = C.bg; g.fillRect(0, 0, W, H);
+    const grad = g.createRadialGradient(W, 0, 0, W, 0, 700); grad.addColorStop(0, "rgba(198,243,107,.14)"); grad.addColorStop(1, "rgba(198,243,107,0)");
+    g.fillStyle = grad; g.fillRect(0, 0, W, H);
+    // Cabeçalho
+    rr(72, 72, 64, 64, 18); g.fillStyle = C.acc; g.fill();
+    text("C", 104, 117, `800 38px ${F.d}`, "#172005", "center");
+    text("Cont", 156, 118, `800 40px ${F.d}`, C.txt); const wc = g.measureText("Cont").width;
+    text("Ai", 156 + wc, 118, `800 40px ${F.d}`, C.acc);
+    text(`RESUMO DE ${nomeMesAno(k).toUpperCase()}`, 72, 210, `600 24px ${F.m}`, C.mut);
+    text(r.disponivel >= 0 ? "Mês dentro do plano ✓" : "Mês acima do plano", 72, 268, `800 52px ${F.d}`, r.disponivel >= 0 ? C.acc : C.neg);
+    // Três números
+    const boxes = [["ENTROU", `+${brl(entrou)}`, C.acc], ["SAIU", `−${brl(r.gastoTotal)}`, C.coral], [r.disponivel >= 0 ? "SOBROU" : "FALTOU", brl(Math.abs(r.disponivel)), r.disponivel >= 0 ? C.txt : C.neg]];
+    const bw = (W - 144 - 32) / 3;
+    boxes.forEach(([l, v, cor], j) => {
+      const x = 72 + j * (bw + 16); card(x, 310, bw, 150);
+      text(l, x + 28, 362, `600 20px ${F.m}`, C.mut);
+      let size = 40; g.font = `600 ${size}px ${F.m}`; while (g.measureText(v).width > bw - 56 && size > 22) { size -= 2; g.font = `600 ${size}px ${F.m}`; }
+      text(v, x + 28, 422, `600 ${size}px ${F.m}`, cor);
+    });
+    // Categorias
+    card(72, 490, W - 144, 360);
+    text("Gastos por categoria", 104, 548, `700 30px ${F.d}`, C.txt);
+    const cats = CATS.map((c) => ({ ...c, v: soma(gastosDoMes(k).filter((x) => x.cat === c.id)) + soma(state.fixos.filter((f) => f.cat === c.id)) }))
+      .filter((c) => c.v).sort((a, b) => b.v - a.v).slice(0, 5);
+    const maxV = Math.max(1, ...cats.map((c) => c.v));
+    if (!cats.length) text("Nenhum gasto neste mês.", 104, 620, `500 26px ${F.b}`, C.mut);
+    cats.forEach((c, j) => {
+      const y = 600 + j * 50;
+      text(c.label, 104, y + 8, `500 24px ${F.b}`, C.txt);
+      rr(380, y - 12, 440, 22, 11); g.fillStyle = "#1E2723"; g.fill();
+      rr(380, y - 12, Math.max(22, 440 * (c.v / maxV)), 22, 11); g.fillStyle = c.color; g.fill();
+      text(brl(c.v), W - 104, y + 8, `600 24px ${F.m}`, C.txt, "right");
+    });
+    // Lançamentos
+    card(72, 880, W - 144, 250);
+    text("Lançamentos do mês", 104, 938, `700 30px ${F.d}`, C.txt);
+    const its = itensExtrato(gastosDoMes(k), rendasDoMes(k)).slice(0, 4);
+    if (!its.length) text("Nada lançado ainda.", 104, 1000, `500 26px ${F.b}`, C.mut);
+    its.forEach((it, j) => {
+      const y = 990 + j * 38;
+      text(`${fmtDate(it.data)}`, 104, y, `500 22px ${F.m}`, C.mut);
+      text(corta(it.desc, 480, `500 24px ${F.b}`), 230, y, `500 24px ${F.b}`, C.txt);
+      text(`${it.tipo === "renda" ? "+" : "−"}${brl(it.valor)}`, W - 104, y, `600 24px ${F.m}`, it.tipo === "renda" ? C.acc : C.coral, "right");
+    });
+    // Meta da moto + saldo
+    const guard = totalGuardado(), meta = state.settings.meta, pct = meta ? Math.min(1, guard / meta) : 0;
+    text(`🏍️ Entrada da ${nomeMoto()}`, 72, 1192, `700 28px ${F.d}`, C.txt);
+    text(`${brl(guard)} de ${brl(meta)} · ${Math.round(pct * 100)}%`, W - 72, 1192, `600 24px ${F.m}`, C.acc, "right");
+    rr(72, 1212, W - 144, 26, 13); g.fillStyle = "#1E2723"; g.fill();
+    rr(72, 1212, Math.max(26, (W - 144) * pct), 26, 13); g.fillStyle = C.acc; g.fill();
+    if (state.contas.length) text(`Saldo nas contas: ${brl(saldoTotal())}`, 72, 1290, `500 24px ${F.b}`, C.mut);
+    text("feito com ContAi", W - 72, 1290, `500 22px ${F.b}`, C.mut, "right");
+    return cv;
+  }
 
   /* ---------- Incentivo ---------- */
   const sorteia = (arr) => arr[Math.floor(Math.random() * arr.length)];

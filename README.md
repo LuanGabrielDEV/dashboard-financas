@@ -1,7 +1,9 @@
-# Meu Plano 2027 — dashboard de finanças
+# ContAi — dashboard de finanças
 
 Painel pessoal (PWA) para acompanhar o orçamento de dezembro/2026 a dezembro/2027, a meta da entrada da moto e os gastos do dia a dia.
 
+- **Saldo total:** cadastre suas contas (banco, carteira, poupança) e veja o saldo somado; gastos e rendas lançados numa conta atualizam o saldo.
+- **Exportar imagem:** gera um PNG com o resumo do mês (entrou, saiu, categorias, lançamentos e meta) para salvar ou compartilhar.
 - **Painel:** quanto já foi guardado para a moto, previsão de quando a meta é batida, sobra e gastos do mês, reserva da faculdade e gráficos.
 - **Gastos:** lançamento rápido pelo botão **+**, com categoria e data.
 - **Notebook:** acompanhamento das parcelas (ex.: 3/12 pagas), próxima parcela e quanto falta.

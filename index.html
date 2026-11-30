@@ -3,26 +3,26 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>Meu Plano 2027</title>
-  <meta name="description" content="Acompanhe seus gastos, metas e a entrada da moto ao longo de 2027." />
+  <title>ContAi</title>
+  <meta name="description" content="ContAi: seus gastos, saldo e metas em um só lugar." />
   <meta name="theme-color" content="#0E1311" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="Plano 2027" />
+  <meta name="apple-mobile-web-app-title" content="ContAi" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=DM+Sans:wght@400;500;600&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=7" />
+  <link rel="stylesheet" href="/styles.css?v=8" />
 </head>
 <body>
   <div class="app">
     <nav class="nav" aria-label="Navegação principal">
       <div class="brand" aria-hidden="true">
-        <span class="brand-mark">27</span>
-        <span class="brand-name">Meu Plano</span>
+        <span class="brand-mark">C</span>
+        <span class="brand-name">Cont<span class="ai">Ai</span></span>
       </div>
       <a href="#painel" class="nav-link" data-view="painel">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13h6V4H4zm10 7h6V11h-6zM4 20h6v-4H4zm10-16v4h6V4z"/></svg>
@@ -83,6 +83,10 @@
           <button type="button" class="chip" data-destino="livre" aria-pressed="false">💸 Fica livre no mês</button>
         </div>
       </fieldset>
+      <label class="field" id="conta-field" hidden>
+        <span>Conta</span>
+        <select name="conta"></select>
+      </label>
       <label class="field">
         <span>Data</span>
         <input name="data" type="date" required />
@@ -92,8 +96,33 @@
     </form>
   </dialog>
 
+  <dialog id="conta-dialog" class="sheet">
+    <form method="dialog" id="conta-form" class="sheet-body" novalidate>
+      <header class="sheet-head">
+        <h2 id="conta-title">Nova conta</h2>
+        <button type="button" class="icon-btn" data-close aria-label="Fechar">✕</button>
+      </header>
+      <label class="field">
+        <span>Nome</span>
+        <input name="nome" maxlength="30" placeholder="Ex.: Nubank, Carteira, Poupança da moto" required />
+      </label>
+      <label class="field">
+        <span>Saldo de hoje</span>
+        <div class="money-input"><span>R$</span><input name="saldo" inputmode="decimal" autocomplete="off" placeholder="0,00" required /></div>
+        <p class="hint" id="conta-hint"></p>
+      </label>
+      <fieldset class="field">
+        <legend>Ícone</legend>
+        <div class="chips" id="ico-chips"></div>
+      </fieldset>
+      <p class="form-error" id="conta-error" role="alert" hidden></p>
+      <button class="btn btn-primary" type="submit">Salvar conta</button>
+      <button class="btn btn-ghost-danger" type="button" id="conta-del" style="width:100%;margin-top:8px" hidden>Remover conta</button>
+    </form>
+  </dialog>
+
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="/app.js?v=7" defer></script>
+  <script src="/app.js?v=8" defer></script>
 </body>
 </html>

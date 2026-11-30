@@ -546,3 +546,40 @@ body::before {
 @keyframes treme { 0%, 90%, 100% { transform: rotate(0); } 92% { transform: rotate(-12deg); } 96% { transform: rotate(12deg); } }
 .toast { transition: opacity .25s, transform .35s cubic-bezier(.3,1.5,.5,1); }
 @media (prefers-reduced-motion: reduce) { .incentivo::after { display: none; } }
+
+/* ===== ContAi: marca ===== */
+.ai { color: var(--accent); }
+.page-head h1 .ai { color: var(--accent); }
+
+/* ===== Saldo das contas ===== */
+.saldo-vazio { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+  border-style: dashed; background: linear-gradient(120deg, rgba(198,243,107,.06), var(--surface)); }
+.saldo-vazio h2 { font-size: 17px; margin-bottom: 4px; }
+.saldo-vazio p { margin: 0; font-size: 14px; max-width: 520px; }
+.saldo-big { font: 600 clamp(32px, 9vw, 44px) var(--font-mono); letter-spacing: -.03em; margin: 2px 0 12px; }
+.saldo-status { font: 600 11.5px var(--font-mono); padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
+.saldo-status.ok { background: rgba(198,243,107,.14); color: var(--accent); }
+.saldo-status.warn { background: rgba(245,195,91,.14); color: var(--amber); }
+.saldo-status.bad { background: rgba(255,107,107,.15); color: var(--danger); }
+.saldo-bar { display: flex; gap: 3px; height: 8px; border-radius: 999px; overflow: hidden; margin-bottom: 12px; background: var(--surface-2); }
+.saldo-bar span { min-width: 6px; transform-origin: left; animation: cresce .8s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes cresce { from { transform: scaleX(0); } }
+.contas { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; grid-template-columns: 1fr; }
+@media (min-width: 700px) { .contas { grid-template-columns: repeat(2, 1fr); } }
+@media (min-width: 1100px) { .contas { grid-template-columns: repeat(3, 1fr); } }
+.conta {
+  width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 12px; text-align: left; cursor: pointer;
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: 14px; transition: border-color .2s, transform .15s;
+}
+.conta:hover { border-color: #3d4b45; }
+.conta:active { transform: scale(.98); }
+.conta-ico { width: 38px; height: 38px; flex: none; display: grid; place-items: center; border-radius: 12px; font-size: 18px;
+  background: color-mix(in srgb, var(--cor, #93A39A) 18%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cor, #93A39A) 45%, transparent); }
+.conta-info { display: grid; gap: 1px; flex: 1; min-width: 0; }
+.conta-info b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.conta-info small { color: var(--muted); font-size: 12px; }
+.conta-val { font-weight: 600; white-space: nowrap; }
+.conta-add { border-style: dashed; background: transparent; color: var(--muted); }
+.conta-add .conta-ico { color: var(--accent); }
+.ico-chip { font-size: 20px; padding: 6px 12px; }
+.field select { appearance: auto; }

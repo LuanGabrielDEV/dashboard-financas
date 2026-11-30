@@ -1,7 +1,7 @@
 {
-  "name": "Meu Plano 2027",
-  "short_name": "Plano 2027",
-  "description": "Acompanhe seus gastos, metas e a entrada da moto ao longo de 2027.",
+  "name": "ContAi",
+  "short_name": "ContAi",
+  "description": "ContAi: seus gastos, saldo e metas em um só lugar.",
   "lang": "pt-BR",
   "start_url": "/#painel",
   "scope": "/",
