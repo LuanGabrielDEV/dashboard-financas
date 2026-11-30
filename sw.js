@@ -1,6 +1,6 @@
 /* Service worker: rede primeiro (sempre a versão mais nova), cache só quando estiver offline */
-const VERSION = "contai-v9";
-const SHELL = ["/", "/index.html", "/styles.css?v=9", "/app.js?v=9", "/manifest.webmanifest", "/icons/icon.svg", "/icons/icon-192.png", "/icons/icon-512.png"];
+const VERSION = "contai-v10";
+const SHELL = ["/", "/index.html", "/styles.css?v=10", "/app.js?v=10", "/manifest.webmanifest", "/icons/icon.svg", "/icons/icon-192.png", "/icons/icon-512.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -19,8 +19,10 @@ self.addEventListener("fetch", (e) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
 
-  // Fontes do Google: cache primeiro (não mudam)
-  if (url.hostname.endsWith("fonts.googleapis.com") || url.hostname.endsWith("fonts.gstatic.com")) {
+    // Nunca guardar respostas do assistente
+  if (url.origin === location.origin && url.pathname.startsWith("/api/")) return;
+  // Fontes do Google e leitor de imagens (OCR): cache primeiro
+  if (url.hostname.endsWith("fonts.googleapis.com") || url.hostname.endsWith("fonts.gstatic.com") || url.hostname === "cdn.jsdelivr.net") {
     e.respondWith(caches.open(VERSION + "-fonts").then(async (c) => {
       const hit = await c.match(req);
       if (hit) return hit;

@@ -30,3 +30,20 @@ Importe o repositório no Vercel (Framework Preset: **Other**, sem comando de bu
 ## Instalar no celular
 - **Android (Chrome):** menu ⋮ → *Instalar app*.
 - **iPhone (Safari):** Compartilhar → *Adicionar à Tela de Início*.
+
+## Importar imagens
+Em **Gastos → Importar imagem** (ou no 📎 do assistente) envie um print do app do banco, extrato, comprovante ou nota fiscal.
+O ContAi encontra os valores e você revisa cada item antes de salvar como **gasto**, **renda extra**, **guardado p/ moto** ou **saldo de conta**.
+Na edição de uma conta, **Ler saldo de um print** preenche o saldo sozinho.
+Com o assistente ligado, a leitura é feita pela IA; sem ele, o próprio aparelho lê a imagem (OCR com Tesseract, baixado na primeira vez).
+
+## Assistente de IA (Claude)
+O assistente roda numa função do Vercel (`api/assistente.js`), então a chave da IA nunca fica exposta no site.
+
+1. Crie uma chave em https://console.anthropic.com (o uso da API é pago por consumo).
+2. No Vercel, abra o projeto → **Settings → Environment Variables** e adicione:
+   - `ANTHROPIC_API_KEY` = sua chave
+   - `CONTAI_TOKEN` = um código só seu (ex.: uma senha longa). Protege a sua chave contra uso de outras pessoas.
+   - `CLAUDE_MODEL` (opcional) = modelo a usar; o padrão é `claude-haiku-5-5`, o mais econômico.
+3. Faça um novo deploy (Deployments → Redeploy).
+4. No app, em **Ajustes → Assistente de IA**, coloque o mesmo código do `CONTAI_TOKEN` e salve.

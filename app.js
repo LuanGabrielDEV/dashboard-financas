@@ -39,7 +39,7 @@
       diaSalario: 5, diaNotebook: 10, diaMatricula: 10, nbInicio: 1,
     },
     sim: { modelo: "crosser", preco: 14000, entrada: null, juros: 2.5, prazo: 48, gasolina: 80, ipva: 240, seguro: 0, manutencao: 50 },
-    prefs: { som: true },
+    prefs: { som: true, iaToken: "" },
     real: {},
     gastos: [],
     rendas: [],
@@ -108,7 +108,7 @@
       ? d.fixos.filter((f) => f && Number.isFinite(Number(f.valor)))
         .map((f) => ({ id: txt(f.id || uid(), 40), desc: txt(f.desc, 40), valor: Math.max(0, Number(f.valor)), cat: catById(f.cat).id }))
       : clone(DEFAULTS.fixos);
-    const prefs = { som: !(d.prefs && d.prefs.som === false) };
+    const prefs = { som: !(d.prefs && d.prefs.som === false), iaToken: String((d.prefs && d.prefs.iaToken) || "").slice(0, 80) };
     const contas = (Array.isArray(d.contas) ? d.contas : [])
       .filter((c) => c && Number.isFinite(Number(c.saldo)))
       .map((c) => ({ id: txt(c.id || uid(), 40), nome: txt(c.nome, 30) || "Conta", ico: ICONES_CONTA.includes(c.ico) ? c.ico : "🏦",
@@ -382,8 +382,9 @@
   /* ---------- Tela: Painel ---------- */
   const view = document.getElementById("view");
   const gear = `<a class="head-gear" href="#ajustes" aria-label="Ajustes"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M4.9 4.9 7 7m10 10 2.1 2.1M4.9 19.1 7 17m10-10 2.1-2.1"/></svg></a>`;
+  const iaBtn = `<a class="head-ia" href="#assistente" aria-label="Assistente de IA">✨</a>`;
   const pageHead = (eyebrow, title, withGear = true) =>
-    `<header class="page-head"><div><div class="eyebrow">${eyebrow}</div><h1>${title}</h1></div>${withGear ? gear : ""}</header>`;
+    `<header class="page-head"><div><div class="eyebrow">${eyebrow}</div><h1>${title}</h1></div>${withGear ? `<div class="head-actions">${iaBtn}${gear}</div>` : ""}</header>`;
 
   function renderPainel() {
     const s = state.settings;
@@ -637,7 +638,8 @@
         <div class="toolbar-actions">
           <button class="btn btn-sm btn-out" type="button" data-add="gasto">− Gasto</button>
           <button class="btn btn-sm btn-in" type="button" data-add="renda">+ Renda</button>
-          <button class="btn btn-sm" type="button" data-export="${todos ? currentMonthIndex() : i}" aria-label="Exportar imagem do mês">📷 Imagem</button>
+          <button class="btn btn-sm" type="button" data-importar>📥 Importar imagem</button>
+          <button class="btn btn-sm" type="button" data-export="${todos ? currentMonthIndex() : i}" aria-label="Exportar imagem do mês">📷 Exportar</button>
         </div>
       </div>
 
@@ -660,6 +662,7 @@
     bindExtrato(renderGastos);
     bindFixos(renderGastos);
     view.querySelectorAll("[data-export]").forEach((b) => b.addEventListener("click", () => exportarImagem(Number(b.dataset.export), b)));
+    view.querySelectorAll("[data-importar]").forEach((b) => b.addEventListener("click", () => Importar.abrir()));
   }
 
   /** Lista única de gastos (−) e renda extra (+), do mais recente para o mais antigo */
@@ -964,6 +967,13 @@
         </form>
 
         <section class="card">
+          <div class="card-head"><h2>✨ Assistente de IA</h2><span class="tag" id="ia-status">verificando…</span></div>
+          <p class="muted" style="margin-top:-6px">Analisa seus gastos, responde dúvidas e lê imagens (prints do banco, comprovantes). Precisa de internet.</p>
+          <label class="field"><span>Código de acesso</span><input id="ia-token" type="password" autocomplete="off" value="${esc(state.prefs.iaToken)}" placeholder="O mesmo CONTAI_TOKEN do Vercel" /></label>
+          <div class="actions"><button class="btn btn-sm" type="button" id="ia-salvar">Salvar código</button><a class="btn btn-sm btn-in" href="#assistente">Abrir assistente</a></div>
+        </section>
+
+        <section class="card">
           <div class="card-head"><h2>🔊 Sons e animações</h2></div>
           <label class="switch-row"><span><b>Efeitos sonoros</b><small class="muted">Moedinha ao guardar, som de conquista ao bater metas. No iPhone, o modo silencioso desliga os sons.</small></span>
             <input type="checkbox" class="switch" id="som" ${state.prefs.som ? "checked" : ""} /></label>
@@ -1018,6 +1028,9 @@
       err.hidden = true;
       state.settings = next; save(); Sfx.play("tap"); toast("Ajustes salvos");
     });
+    view.querySelector("#ia-salvar").addEventListener("click", () => { state.prefs.iaToken = view.querySelector("#ia-token").value.trim(); save(); Sfx.play("tap"); toast("Código salvo"); IA.status(true).then(pintaStatus); });
+    const pintaStatus = (st) => { const el = view.querySelector("#ia-status"); if (!el) return; el.textContent = st.ok ? "ligado" : st.motivo; el.className = "tag " + (st.ok ? "done" : "bad"); };
+    IA.status().then(pintaStatus);
     view.querySelector("#som").addEventListener("change", (e) => { state.prefs.som = e.target.checked; save(); if (e.target.checked) Sfx.play("coin"); });
     view.querySelector("#som-teste").addEventListener("click", () => { Sfx.play("success", true); confete(60); });
     view.querySelector("#ics").addEventListener("click", () => { baixar("lembretes-contai.ics", gerarICS(), "text/calendar;charset=utf-8"); toast("Lembretes gerados"); });
@@ -1121,6 +1134,15 @@
     cDlg.querySelector("#conta-del").hidden = !c;
     cDlg.querySelector("#conta-hint").textContent = c ? `Atualizado ${haQuanto(c.atualizado)}. Ajuste o saldo para ficar igual ao do app do banco.` : "Coloque o saldo que aparece hoje no app do banco ou o dinheiro que tem na carteira.";
     document.getElementById("conta-error").hidden = true;
+    cDlg.querySelector("#conta-ler").onclick = async () => {
+      const itens = await Importar.lerSo(cDlg.querySelector("#conta-ler"), "Print do app do banco com o saldo");
+      if (!itens) return;
+      const sal = itens.find((x) => x.tipo === "saldo") || itens.slice().sort((a, b) => b.valor - a.valor)[0];
+      if (!sal) { toast("Não achei um saldo nessa imagem"); Sfx.play("erro"); return; }
+      cForm.saldo.value = moneyStr(sal.valor);
+      if (!cForm.nome.value.trim() && sal.descricao) cForm.nome.value = sal.descricao.slice(0, 30);
+      Sfx.play("coin"); toast(`Saldo lido: ${brl(sal.valor)}`);
+    };
     cDlg.showModal ? cDlg.showModal() : cDlg.setAttribute("open", "");
     Sfx.play("whoosh");
     setTimeout(() => (c ? cForm.saldo : cForm.nome).focus(), 50);
@@ -1400,6 +1422,354 @@
   new MutationObserver(animarTela).observe(view, { childList: true });
   new MutationObserver((ms) => { if (ms.some((m) => m.target.id === "sim-out")) animarTela(); }).observe(view, { childList: true, subtree: true });
 
+  /* ---------- IA (servidor do Vercel em /api/assistente) ---------- */
+  const IA = (() => {
+    let cache = null;
+    async function status(forcar = false) {
+      if (cache && !forcar) return cache;
+      if (!navigator.onLine) return (cache = { ok: false, motivo: "sem internet" });
+      try {
+        const r = await fetch("/api/assistente", { cache: "no-store" });
+        const d = await r.json();
+        cache = !d.configurado ? { ok: false, motivo: "não configurado" }
+          : d.precisaCodigo && !state.prefs.iaToken ? { ok: false, motivo: "falta o código" } : { ok: true, motivo: "ligado" };
+      } catch { cache = { ok: false, motivo: "indisponível" }; }
+      return cache;
+    }
+    async function chamar(corpo) {
+      const r = await fetch("/api/assistente", {
+        method: "POST", headers: { "content-type": "application/json", "x-contai-token": state.prefs.iaToken || "" },
+        body: JSON.stringify({ hoje: todayISO(), ...corpo }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { if (r.status === 401 || r.status === 503) cache = null; throw new Error(d.erro || "O assistente não respondeu."); }
+      return d;
+    }
+    return { status, chamar };
+  })();
+
+  /** Resumo das finanças para a IA (sem dados de identificação) */
+  function contextoIA() {
+    const s = state.settings, plan = buildPlan(s), now = currentMonthIndex(), r = resumoMes(plan, now);
+    const nb = nbStatus(s), sem = semanaAtual(plan), idx = mesDaMeta(plan, true);
+    const ult = (arr) => arr.slice().sort((a, b) => b.data.localeCompare(a.data)).slice(0, 60);
+    return JSON.stringify({
+      hoje: todayISO(), mesAtual: nomeMesAno(now),
+      renda: { salario: s.salario }, contasFixasDoPlano: { notebook: s.notebook, matricula: s.matricula, mesesMatricula: s.matriculaMeses.map((m) => MESES[m]) },
+      gastosFixos: state.fixos.map((f) => ({ nome: f.desc, valor: f.valor, categoria: catById(f.cat).label })),
+      mesAtualResumo: { sobraPlanejada: r.m.sobra, gastoDiaADia: r.variaveis, fixos: r.fixos, rendaExtra: r.rendaLivre + r.rendaMoto, disponivel: r.disponivel },
+      semana: { limite: Math.round(sem.limite), gasto: sem.gasto, resta: Math.round(sem.resta) },
+      metaMoto: { moto: nomeMoto(), meta: s.meta, guardado: totalGuardado(), guardaPorMes: s.motoMes, previsao: nomeMeta(idx) },
+      notebook: { pagas: nb.pagas, total: nb.total, falta: nb.falta },
+      contas: state.contas.map((c) => ({ nome: c.nome, saldo: c.saldo })), saldoTotal: saldoTotal(),
+      simulador: { moto: nomeMoto(), preco: state.sim.preco, juros: state.sim.juros, prazo: state.sim.prazo, parcela: Math.round(calcSim().parcela) },
+      porMes: plan.map((m) => ({ mes: nomeMesAno(m.i), sobra: m.sobra, gastos: soma(gastosDoMes(m.i)), renda: soma(rendasDoMes(m.i)), guardouMoto: realMoto(m.i) })),
+      ultimosGastos: ult(state.gastos).map((g) => ({ data: g.data, desc: g.desc, cat: catById(g.cat).label, valor: g.valor })),
+      ultimasRendas: ult(state.rendas).map((x) => ({ data: x.data, desc: x.desc, valor: x.valor, destino: x.destino })),
+    });
+  }
+
+  /* ---------- Imagens: preparar, ler (IA ou OCR) ---------- */
+  async function carregarImagem(file) {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = await new Promise((ok, falha) => { const i = new Image(); i.onload = () => ok(i); i.onerror = falha; i.src = url; });
+      return img;
+    } finally { setTimeout(() => URL.revokeObjectURL(url), 2000); }
+  }
+  function redimensionar(img, max, cinza = false) {
+    const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    const cv = document.createElement("canvas");
+    cv.width = Math.round(img.naturalWidth * k); cv.height = Math.round(img.naturalHeight * k);
+    const g = cv.getContext("2d"); g.drawImage(img, 0, 0, cv.width, cv.height);
+    if (cinza) { // melhora a leitura do OCR: tons de cinza com mais contraste
+      const d = g.getImageData(0, 0, cv.width, cv.height), p = d.data;
+      let soma2 = 0; for (let i = 0; i < p.length; i += 4) soma2 += 0.299 * p[i] + 0.587 * p[i + 1] + 0.114 * p[i + 2];
+      const escuro = soma2 / (p.length / 4) < 128; // tema escuro do banco: inverte
+      for (let i = 0; i < p.length; i += 4) {
+        let v = 0.299 * p[i] + 0.587 * p[i + 1] + 0.114 * p[i + 2];
+        if (escuro) v = 255 - v;
+        v = Math.max(0, Math.min(255, (v - 128) * 1.5 + 128));
+        p[i] = p[i + 1] = p[i + 2] = v;
+      }
+      g.putImageData(d, 0, 0);
+    }
+    return cv;
+  }
+  const OCR = {
+    lib: "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js",
+    worker: "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js",
+    core: "https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1",
+    lang: "https://cdn.jsdelivr.net/npm/@tesseract.js-data/por@1.0.0/4.0.0_best_int",
+  };
+  async function lerComOCR(img, progresso) {
+    if (!window.Tesseract) {
+      await new Promise((ok, falha) => { const sc = document.createElement("script"); sc.src = OCR.lib; sc.onload = ok; sc.onerror = () => falha(new Error("Sem internet para baixar o leitor de imagens.")); document.head.append(sc); });
+    }
+    const w = await window.Tesseract.createWorker("por", 1, {
+      workerPath: OCR.worker, corePath: OCR.core, langPath: OCR.lang,
+      logger: (m) => { if (m.status === "recognizing text") progresso(0.3 + m.progress * 0.7); else if (m.progress) progresso(m.progress * 0.3); },
+    });
+    try { const { data } = await w.recognize(redimensionar(img, 1800, true)); return data.text || ""; }
+    finally { w.terminate(); }
+  }
+  const MES_RE = { jan: 1, fev: 2, mar: 3, abr: 4, mai: 5, jun: 6, jul: 7, ago: 8, set: 9, out: 10, nov: 11, dez: 12 };
+  function acharData(l) {
+    const hoje = new Date();
+    let m = l.match(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/);
+    if (m) {
+      let y = m[3] ? Number(m[3]) : hoje.getFullYear(); if (y < 100) y += 2000;
+      const mm = Number(m[2]), dd = Number(m[1]);
+      if (mm >= 1 && mm <= 12 && dd >= 1 && dd <= 31) return `${y}-${pad(mm)}-${pad(dd)}`;
+    }
+    m = l.toLowerCase().match(/\b(\d{1,2})\s*(?:de\s+)?(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)[a-zç]*\.?(?:\s*(?:de\s+)?(\d{4}))?/);
+    if (m) return `${m[3] || hoje.getFullYear()}-${pad(MES_RE[m[2]])}-${pad(Number(m[1]))}`;
+    if (/\bhoje\b/i.test(l)) return todayISO();
+    if (/\bontem\b/i.test(l)) { const d = new Date(); d.setDate(d.getDate() - 1); return toISO(d); }
+    return null;
+  }
+  function adivinhaCat(t) {
+    if (/uber|99|[oô]nibus|passagem|gasolina|posto|combust|metr[oô]|estacion/.test(t)) return "transporte";
+    if (/ifood|restaurante|lanche|lanchonete|mercado|padaria|a[cç]a[ií]|pizza|burger|bar\b|supermerc|food/.test(t)) return "alimentacao";
+    if (/claro|vivo|\btim\b|\boi\b|internet|recarga|telefone/.test(t)) return "celular";
+    if (/faculdade|mensalidade|matr[ií]cula|curso|livro|xerox/.test(t)) return "faculdade";
+    if (/netflix|spotify|cinema|show|ingresso|jogo|steam|prime|disney/.test(t)) return "lazer";
+    return "outros";
+  }
+  function interpretarTexto(txt) {
+    const linhas = txt.replace(/R\s?S\s?\$|R\s?S(?=\s?\d)/g, "R$").split(/\n+/).map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean);
+    const re = /([+\-−–]?)\s*(?:R\s?\$)?\s*(\d{1,3}(?:\.\d{3})*,\d{2}|\d+,\d{2})/g;
+    const itens = []; let ultData = null;
+    linhas.forEach((l, k) => {
+      const d = acharData(l); if (d) ultData = d;
+      let m; re.lastIndex = 0;
+      while ((m = re.exec(l))) {
+        const valor = parseMoney(m[2]); if (!(valor > 0)) continue;
+        const limpa = (t) => t.replace(new RegExp(re.source, "g"), " ") // regex nova: não mexe no lastIndex do laço
+          .replace(/R\s?\$|\b\d{1,2}\/\d{1,2}(\/\d{2,4})?\b|\d{2}:\d{2}/g, " ").replace(/[|•·*_=<>+−–]+|\s-\s|-$/g, " ").replace(/\s+/g, " ").trim();
+        let desc = limpa(l);
+        if (desc.replace(/[^a-zA-ZÀ-ú]/g, "").length < 3 && k > 0) desc = limpa(linhas[k - 1]);
+        const low = (l + " " + desc).toLowerCase();
+        const tipo = /saldo/.test(low) ? "saldo" : /caixinha|cofrinho|guardad|reserva|poupan/.test(low) ? "guardado"
+          : (m[1] === "+" || /receb|entrada|dep[oó]sito|estorno|reembolso|sal[aá]rio/.test(low)) ? "renda" : "gasto";
+        itens.push({ tipo, descricao: desc.slice(0, 60) || "Lançamento", valor, data: ultData, categoria: adivinhaCat(low) });
+      }
+    });
+    const vistos = new Set();
+    return itens.filter((i) => { const ch = i.tipo + i.valor + i.descricao; if (vistos.has(ch)) return false; vistos.add(ch); return true; }).slice(0, 30);
+  }
+  /** Lê uma imagem: tenta a IA; sem IA, usa OCR no aparelho */
+  async function lerImagem(file, progresso, dica) {
+    const img = await carregarImagem(file);
+    const st = await IA.status();
+    if (st.ok) {
+      try {
+        progresso(0.15, "Enviando para a IA…");
+        const data = redimensionar(img, 1400).toDataURL("image/jpeg", 0.82).split(",")[1];
+        progresso(0.45, "A IA está lendo a imagem…");
+        const r = await IA.chamar({ modo: "imagem", imagem: { media_type: "image/jpeg", data }, dica });
+        progresso(1);
+        return { itens: r.itens || [], observacao: r.observacao || "", fonte: "IA" };
+      } catch (e) { progresso(0.1, "IA indisponível, lendo no aparelho…"); }
+    }
+    progresso(0.05, "Lendo a imagem no aparelho…");
+    const txt = await lerComOCR(img, (p) => progresso(p, "Lendo a imagem no aparelho…"));
+    return { itens: interpretarTexto(txt), observacao: "", fonte: "OCR", texto: txt };
+  }
+  const escolherArquivo = () => new Promise((ok) => {
+    const inp = Object.assign(document.createElement("input"), { type: "file", accept: "image/*" });
+    inp.onchange = () => ok(inp.files[0] || null);
+    inp.click();
+  });
+
+  /* ---------- Importar de imagem: revisão e lançamento ---------- */
+  const Importar = (() => {
+    const dlgI = document.createElement("dialog");
+    dlgI.className = "sheet sheet-wide"; dlgI.id = "import-dialog";
+    document.body.append(dlgI);
+    dlgI.addEventListener("click", (e) => { if (e.target === dlgI) dlgI.close(); });
+    let itens = [];
+    const TIPOS = [["gasto", "Gasto"], ["renda", "Renda extra"], ["guardado", "Guardado p/ moto"], ["saldo", "Saldo de conta"]];
+
+    function quadro(conteudo) {
+      dlgI.innerHTML = `<div class="sheet-body"><header class="sheet-head"><h2>📥 Importar imagem</h2>
+        <button type="button" class="icon-btn" data-close aria-label="Fechar">✕</button></header>${conteudo}</div>`;
+      dlgI.querySelector("[data-close]").onclick = () => dlgI.close();
+      if (!dlgI.open) (dlgI.showModal ? dlgI.showModal() : dlgI.setAttribute("open", ""));
+    }
+    function inicio() {
+      quadro(`<p class="muted" style="margin-top:-6px">Envie um print do app do banco, um extrato, comprovante de Pix ou nota fiscal. O ContAi encontra os valores para você revisar antes de salvar.</p>
+        <div class="import-drop"><span>🖼️</span><b>Escolher imagem</b><small>da galeria ou tirar uma foto</small></div>
+        <label class="field" style="margin-top:12px"><span>Dica para a leitura (opcional)</span><input id="imp-dica" maxlength="120" placeholder="Ex.: é o extrato do Nubank de dezembro" /></label>`);
+      dlgI.querySelector(".import-drop").onclick = async () => { const f = await escolherArquivo(); if (f) ler(f, dlgI.querySelector("#imp-dica").value.trim()); };
+    }
+    async function ler(file, dica) {
+      const prev = URL.createObjectURL(file);
+      quadro(`<div class="import-prog"><img src="${prev}" alt="Imagem escolhida" /><div><b id="imp-msg">Preparando…</b>${bar(0)}<small class="muted">Pode levar alguns segundos.</small></div></div>`);
+      const msg = dlgI.querySelector("#imp-msg"), barra = dlgI.querySelector(".meter span");
+      try {
+        const r = await lerImagem(file, (p, t) => { barra.style.width = Math.round(p * 100) + "%"; if (t) msg.textContent = t; }, dica);
+        URL.revokeObjectURL(prev);
+        itens = r.itens.map((i) => ({ ...i, ok: true, data: i.data || todayISO(), conta: "" }));
+        revisar(r);
+      } catch (e) {
+        Sfx.play("erro");
+        quadro(`<div class="empty"><b>Não consegui ler a imagem</b>${esc(e.message || "Tente outra imagem, mais nítida.")}</div><button class="btn btn-primary" type="button" id="imp-de-novo">Tentar outra imagem</button>`);
+        dlgI.querySelector("#imp-de-novo").onclick = inicio;
+      }
+    }
+    function linha(it, k) {
+      const contasOpt = state.contas.map((c) => `<option value="${esc(c.id)}" ${it.conta === c.id ? "selected" : ""}>${c.ico} ${esc(c.nome)}</option>`).join("");
+      return `<li class="imp-item ${it.ok ? "" : "off"}" data-k="${k}">
+        <label class="imp-check"><input type="checkbox" data-f="ok" ${it.ok ? "checked" : ""} aria-label="Importar este item" /></label>
+        <div class="imp-fields">
+          <div class="imp-row">
+            <select data-f="tipo" aria-label="Tipo">${TIPOS.map(([v, l]) => `<option value="${v}" ${it.tipo === v ? "selected" : ""}>${l}</option>`).join("")}</select>
+            <div class="money-input"><span>R$</span><input data-f="valor" inputmode="decimal" value="${moneyStr(it.valor)}" aria-label="Valor" /></div>
+          </div>
+          <input class="input" data-f="descricao" maxlength="60" value="${esc(it.descricao)}" aria-label="Descrição" placeholder="Descrição" />
+          <div class="imp-row">
+            ${it.tipo === "saldo" ? `<select data-f="conta" aria-label="Conta">${contasOpt}<option value="" ${!it.conta ? "selected" : ""}>➕ Criar conta nova</option></select>`
+              : `<input class="input" type="date" data-f="data" value="${it.data}" aria-label="Data" />`}
+            ${it.tipo === "gasto" ? `<select data-f="categoria" aria-label="Categoria">${CATS.map((c) => `<option value="${c.id}" ${it.categoria === c.id ? "selected" : ""}>${c.ico} ${c.label}</option>`).join("")}</select>`
+              : it.tipo === "renda" && state.contas.length ? `<select data-f="conta" aria-label="Conta"><option value="">Sem conta</option>${contasOpt}</select>` : ""}
+          </div>
+        </div></li>`;
+    }
+    function revisar(r) {
+      const n = itens.filter((i) => i.ok).length;
+      quadro(`${r.observacao ? `<p class="imp-obs">✨ ${esc(r.observacao)}</p>` : ""}
+        <p class="hint" style="margin:-4px 0 10px">Lido ${r.fonte === "IA" ? "pela IA" : "no aparelho (OCR)"}. Confira os valores e o tipo de cada item antes de salvar.</p>
+        ${itens.length ? `<ul class="imp-list">${itens.map(linha).join("")}</ul>`
+          : `<div class="empty"><b>Nenhum valor encontrado</b>Tente uma imagem mais nítida ou adicione manualmente.</div>`}
+        <div class="actions" style="margin-top:12px">
+          <button class="btn btn-sm" type="button" id="imp-add">+ Item manual</button>
+          <button class="btn btn-sm" type="button" id="imp-outra">Outra imagem</button>
+        </div>
+        <button class="btn btn-primary" type="button" id="imp-salvar" style="margin-top:12px" ${n ? "" : "disabled"}>Importar ${plural(n, "item", "itens")}</button>`);
+      dlgI.querySelectorAll(".imp-item").forEach((li) => {
+        const it = itens[Number(li.dataset.k)];
+        li.querySelectorAll("[data-f]").forEach((el) => el.addEventListener("change", () => {
+          const f = el.dataset.f;
+          if (f === "ok") it.ok = el.checked;
+          else if (f === "valor") it.valor = parseMoney(el.value);
+          else it[f] = el.value;
+          if (f === "tipo" || f === "ok") revisar(r);
+        }));
+      });
+      dlgI.querySelector("#imp-add").onclick = () => { itens.push({ tipo: "gasto", descricao: "", valor: 0, data: todayISO(), categoria: "outros", ok: true, conta: "" }); revisar(r); };
+      dlgI.querySelector("#imp-outra").onclick = inicio;
+      dlgI.querySelector("#imp-salvar").onclick = () => salvar();
+    }
+    function salvar() {
+      const sel = itens.filter((i) => i.ok);
+      if (sel.some((i) => !(i.valor > 0))) { Sfx.play("erro"); toast("Confira os valores: todos precisam ser maiores que zero"); return; }
+      const antes = totalGuardado(); let n = 0;
+      for (const i of sel) {
+        const desc = (i.descricao || "").trim() || (i.tipo === "gasto" ? "Gasto" : i.tipo === "renda" ? "Renda extra" : "Importado");
+        if (i.tipo === "gasto") { state.gastos.push({ id: uid(), data: i.data, desc, cat: i.categoria || "outros", valor: i.valor, ...(i.conta ? { contaId: i.conta } : {}) }); if (i.conta) moverSaldo(i.conta, -i.valor); }
+        else if (i.tipo === "renda") { state.rendas.push({ id: uid(), data: i.data, desc, valor: i.valor, destino: "livre", ...(i.conta ? { contaId: i.conta } : {}) }); if (i.conta) moverSaldo(i.conta, i.valor); }
+        else if (i.tipo === "guardado") {
+          const k = indiceDaData(i.data);
+          if (k >= 0) setReal(k, { moto: Math.round(((realMoto(k) ?? 0) + i.valor) * 100) / 100 });
+          else state.rendas.push({ id: uid(), data: i.data, desc, valor: i.valor, destino: "moto" });
+        } else if (i.tipo === "saldo") {
+          const c = contaById(i.conta);
+          if (c) Object.assign(c, { saldo: i.valor, atualizado: todayISO() });
+          else state.contas.push({ id: uid(), nome: desc.slice(0, 30), ico: "🏦", saldo: i.valor, atualizado: todayISO() });
+        }
+        n++;
+      }
+      save(); dlgI.close();
+      if (totalGuardado() > antes) celebrarGuardado(antes, totalGuardado() - antes);
+      else { Sfx.play("coin"); confete(50); toast(`${plural(n, "item importado", "itens importados")} 📥`); }
+      render();
+    }
+    /** Só lê (sem tela de revisão): usado para preencher o saldo de uma conta */
+    async function lerSo(botao, dica) {
+      const f = await escolherArquivo(); if (!f) return null;
+      const txt = botao.textContent; botao.disabled = true;
+      try { const r = await lerImagem(f, (p) => { botao.textContent = `Lendo… ${Math.round(p * 100)}%`; }, dica); return r.itens; }
+      catch (e) { Sfx.play("erro"); toast(e.message || "Não consegui ler a imagem"); return null; }
+      finally { botao.disabled = false; botao.textContent = txt; }
+    }
+    return { abrir: () => { inicio(); Sfx.play("whoosh"); }, lerSo, comArquivo: (f, dica) => { quadro(""); ler(f, dica); } };
+  })();
+
+  /* ---------- Tela: Assistente ---------- */
+  const CHAT_KEY = "contai.chat";
+  let chat = (() => { try { return JSON.parse(localStorage.getItem(CHAT_KEY)) || []; } catch { return []; } })();
+  const salvaChat = () => { try { localStorage.setItem(CHAT_KEY, JSON.stringify(chat.slice(-40))); } catch { /* cheio */ } };
+  function mdSimples(t) {
+    const linhas = esc(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").split("\n");
+    let html = "", lista = false;
+    for (const l of linhas) {
+      const m = l.match(/^\s*(?:[-•*]|\d+[.)])\s+(.*)/);
+      if (m) { if (!lista) { html += "<ul>"; lista = true; } html += `<li>${m[1]}</li>`; continue; }
+      if (lista) { html += "</ul>"; lista = false; }
+      html += l.trim() ? `<p>${l}</p>` : "";
+    }
+    return html + (lista ? "</ul>" : "");
+  }
+  const SUGESTOES = ["Analise meus gastos deste mês", "Quando consigo comprar a moto?", "Como economizar R$ 100 por mês?", "Estou dentro do limite da semana?", "Crosser ou Bros: qual cabe melhor no meu bolso?"];
+  let enviando = false;
+  async function renderAssistente() {
+    view.innerHTML = `
+      ${pageHead("Pergunte sobre o seu dinheiro", 'Assistente <span class="ai">IA</span>')}
+      <div class="chat-wrap">
+        <div id="ia-aviso"></div>
+        <div class="chat" id="chat" aria-live="polite">
+          ${chat.length ? chat.map((m) => bolha(m)).join("") : `<div class="chat-vazio"><span>✨</span><b>Oi! Eu analiso seus gastos, sua meta da moto e leio imagens.</b><small>Escolha uma sugestão ou escreva sua pergunta.</small></div>`}
+        </div>
+        <div class="chips sugestoes">${SUGESTOES.map((t) => `<button type="button" class="chip" data-sug="${esc(t)}">${esc(t)}</button>`).join("")}</div>
+        <form class="chat-form" id="chat-form">
+          <button type="button" class="icon-btn" id="chat-img" aria-label="Enviar imagem para importar">📎</button>
+          <textarea id="chat-txt" rows="1" maxlength="1000" placeholder="Pergunte algo…" aria-label="Mensagem"></textarea>
+          <button type="submit" class="btn btn-sm btn-primary chat-send" aria-label="Enviar">➤</button>
+        </form>
+        ${chat.length ? `<button type="button" class="link-more" id="chat-limpar" style="background:none;border:0;cursor:pointer">Limpar conversa</button>` : ""}
+      </div>`;
+    const box = view.querySelector("#chat");
+    box.scrollTop = box.scrollHeight;
+    const form = view.querySelector("#chat-form"), txt = view.querySelector("#chat-txt");
+    txt.addEventListener("input", () => { txt.style.height = "auto"; txt.style.height = Math.min(140, txt.scrollHeight) + "px"; });
+    txt.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); } });
+    form.addEventListener("submit", (e) => { e.preventDefault(); perguntar(txt.value); });
+    view.querySelectorAll("[data-sug]").forEach((b) => b.addEventListener("click", () => perguntar(b.dataset.sug)));
+    view.querySelector("#chat-img").addEventListener("click", async () => { const f = await escolherArquivo(); if (f) Importar.comArquivo(f, txt.value.trim()); });
+    const limpar = view.querySelector("#chat-limpar");
+    if (limpar) limpar.addEventListener("click", () => { chat = []; salvaChat(); renderAssistente(); });
+    const st = await IA.status();
+    if (!st.ok && location.hash === "#assistente") {
+      view.querySelector("#ia-aviso").innerHTML = `<div class="reminder ${st.motivo === "falta o código" ? "aviso" : "atraso"}"><span class="r-ico">⚙️</span><span class="r-txt">${
+        st.motivo === "não configurado" ? "O assistente ainda não foi ligado no Vercel. Veja o passo a passo no README do projeto."
+        : st.motivo === "falta o código" ? "Coloque o código de acesso em Ajustes para usar o assistente."
+        : "Sem conexão com o assistente agora. A importação de imagens continua funcionando no aparelho."}</span>${st.motivo === "falta o código" ? `<a class="btn btn-sm" href="#ajustes">Ajustes</a>` : ""}</div>`;
+    }
+  }
+  function bolha(m) {
+    return `<div class="msg ${m.role === "user" ? "eu" : "ia"}">${m.role === "user" ? esc(m.content) : mdSimples(m.content)}</div>`;
+  }
+  async function perguntar(texto) {
+    texto = String(texto || "").trim();
+    if (!texto || enviando) return;
+    enviando = true;
+    chat.push({ role: "user", content: texto }); salvaChat();
+    renderAssistente();
+    const box = view.querySelector("#chat");
+    box.insertAdjacentHTML("beforeend", `<div class="msg ia digitando"><span></span><span></span><span></span></div>`);
+    box.scrollTop = box.scrollHeight;
+    Sfx.play("whoosh");
+    try {
+      const r = await IA.chamar({ modo: "chat", mensagens: chat.slice(-12), contexto: contextoIA() });
+      chat.push({ role: "assistant", content: r.texto || "…" }); Sfx.play("tap");
+    } catch (e) {
+      chat.push({ role: "assistant", content: `⚠️ ${e.message}` }); Sfx.play("erro");
+    }
+    salvaChat(); enviando = false;
+    if (location.hash === "#assistente") renderAssistente();
+  }
+
   /* ---------- Toast ---------- */
   let tt;
   function toast(msg) {
@@ -1409,7 +1779,7 @@
   }
 
   /* ---------- Rotas ---------- */
-  const ROUTES = { painel: renderPainel, gastos: renderGastos, plano: renderPlano, moto: renderMoto, ajustes: renderAjustes };
+  const ROUTES = { painel: renderPainel, gastos: renderGastos, plano: renderPlano, moto: renderMoto, ajustes: renderAjustes, assistente: renderAssistente };
   function render() {
     const name = (location.hash || "#painel").slice(1);
     const key = ROUTES[name] ? name : "painel";
