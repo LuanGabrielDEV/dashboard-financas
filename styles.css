@@ -552,3 +552,41 @@ a { color: inherit; }
 .bill.pago .info b, .bill.pago .val { color: var(--faint); text-decoration: line-through; text-decoration-thickness: 1px; }
 .bill .btn { flex: none; }
 @media (max-width: 420px) { .bill .val { font-size: 14px; } }
+
+/* Saldo no topo com o círculo dos gastos */
+.saldo-top { margin-bottom: 14px; }
+.saldo-main { display: grid; grid-template-columns: 1fr auto; gap: 16px; align-items: center; }
+.saldo-label { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font: 500 11px var(--mono); text-transform: uppercase; letter-spacing: .1em; color: var(--muted); }
+.saldo-top .saldo-big { font-size: clamp(44px, 13vw, 68px); margin: 10px 0 12px; }
+.saldo-sub { display: grid; gap: 3px; font-size: 13px; color: var(--muted); }
+.saldo-sub b { color: var(--text); font-weight: 600; margin-left: 4px; }
+.anel { display: grid; justify-items: center; gap: 8px; }
+.anel svg { width: 128px; height: 128px; overflow: visible; }
+.anel-segs { animation: anelIn 1s var(--ease) both; transform-origin: 70px 70px; }
+@keyframes anelIn { from { opacity: 0; transform: rotate(-30deg) scale(.92); } }
+.anel-pct { font: 400 32px var(--serif); fill: var(--text); }
+.anel-sub { font: 500 9px var(--mono); letter-spacing: .12em; fill: var(--muted); }
+.anel-leg { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; font-size: 11.5px; color: var(--muted); min-width: 128px; }
+.anel-leg li { display: flex; align-items: center; gap: 6px; }
+.anel-leg b { margin-left: auto; color: var(--text); font-weight: 500; font-variant-numeric: tabular-nums; padding-left: 8px; }
+.saldo-top .saldo-bar { margin-top: 16px; }
+@media (max-width: 420px) {
+  .saldo-main { grid-template-columns: 1fr 112px; gap: 10px; }
+  .anel svg { width: 112px; height: 112px; }
+  .anel-leg { display: none; }
+  .saldo-top .saldo-big { font-size: 42px; }
+}
+@media (min-width: 900px) {
+  .saldo-main { grid-template-columns: 1fr auto; }
+  .anel { grid-template-columns: auto 180px; align-items: center; gap: 18px; }
+  .anel svg { width: 150px; height: 150px; }
+  .anel-leg { font-size: 12.5px; }
+}
+/* Celular: contas em faixa horizontal para o saldo não ocupar a tela toda */
+@media (max-width: 699px) {
+  .saldo-top .contas { display: flex; overflow-x: auto; gap: 8px; scrollbar-width: none; margin: 0 -20px; padding: 0 20px; scroll-snap-type: x mandatory; }
+  .saldo-top .contas::-webkit-scrollbar { display: none; }
+  .saldo-top .contas li { flex: 0 0 auto; scroll-snap-align: start; }
+  .saldo-top .conta { width: auto; min-width: 190px; }
+  .saldo-top .conta-add { min-width: 170px; }
+}

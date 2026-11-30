@@ -476,6 +476,8 @@
     view.innerHTML = `
       ${pageHead(isPreYear() ? "Começa em dezembro" : nomeMes(now) + " · " + anoMes(now), 'Cont<span class="ai">Ai</span>')}
 
+      ${saldoCard(r, now)}
+
       ${lembretes.length ? `<section class="reminders" aria-label="Lembretes">${lembretes.map((l) => `
         <div class="reminder ${l.tipo}"><span class="r-ico">${ic(l.tipo === "atraso" ? "alert" : "bell")}</span><span class="r-txt">${esc(l.txt)}</span>
           ${l.acao === "nb" ? `<button class="btn btn-sm" type="button" data-nb-pay="${l.i}">Paguei</button>` : l.acao === "moto" ? `<button class="btn btn-sm" type="button" data-moto-ok="${l.i}">Guardei</button>` : l.acao === "pagar" ? `<button class="btn btn-sm" type="button" data-pagar="${esc(l.id)}">Paguei</button>` : ""}</div>`).join("")}</section>` : ""}
@@ -503,8 +505,6 @@
           ${bar(semPct, semPct > 1 ? "over" : semPct > 0.8 ? "warn" : "")}
           <div class="week-foot muted"><span>Gasto: <b class="mono">${brl(sem.gasto)}</b></span><span>Limite: <b class="mono">${brl0(sem.limite)}</b></span></div>
         </section>
-
-        ${saldoCard(r)}
 
         <div class="grid kpis span-2">
           <section class="card kpi"><div class="k-label"><span class="dot" style="background:#8F8A80"></span>Sobra em ${curto(now)}</div>
@@ -585,33 +585,69 @@
     view.querySelectorAll("[data-goto-mes]").forEach((b) => b.addEventListener("click", () => { filtroMes = b.dataset.gotoMes; location.hash = "#gastos"; }));
   }
 
-  function saldoCard(r) {
-    if (!state.contas.length) {
-      return `<section class="card span-2 saldo saldo-vazio" aria-labelledby="h-saldo">
-        <div><h2 id="h-saldo">Saldo nas contas</h2>
-        <p class="muted">Cadastre suas contas (banco, carteira, poupança da moto…) para ver quanto você tem no total.</p></div>
-        <button class="btn btn-sm btn-in" type="button" data-conta-nova>+ Adicionar conta</button>
-      </section>`;
-    }
+  /** Círculo dos gastos do mês: fatias por categoria, contas a pagar e o que ainda sobra */
+  function gastosDoMesPorCat(i) {
+    return CATS.map((c) => ({ ...c, v: soma(gastosDoMes(i).filter((g) => g.cat === c.id)) + soma(state.fixos.filter((f) => f.cat === c.id)) }))
+      .filter((c) => c.v > 0).sort((a, b) => b.v - a.v);
+  }
+  function anelGastos(r, i) {
+    const cats = gastosDoMesPorCat(i);
+    const gasto = cats.reduce((t, c) => t + c.v, 0);
+    const orcamento = Math.max(1, r.m.sobra + r.rendaLivre); // dinheiro do mês para gastar (depois das contas fixas do plano e de guardar)
+    const total = Math.max(orcamento, gasto + r.aPagar);
+    const R = 54, C = 2 * Math.PI * R, gap = cats.length + (r.aPagar ? 1 : 0) > 1 ? 3 : 0;
+    let off = 0, segs = "";
+    const fatia = (v, cor, extra = "") => {
+      const len = (v / total) * C;
+      if (len <= 0) return;
+      segs += `<circle cx="70" cy="70" r="${R}" fill="none" stroke="${cor}" stroke-width="12" ${extra}
+        stroke-dasharray="${Math.max(0.5, len - gap).toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 70 70)"/>`;
+      off += len;
+    };
+    cats.forEach((c) => fatia(c.v, c.color));
+    if (r.aPagar) fatia(r.aPagar, "#E9A23B", 'stroke-opacity=".3"');
+    const pct = Math.round((gasto / orcamento) * 100);
+    return `<div class="anel">
+      <svg viewBox="0 0 140 140" width="140" height="140" role="img" aria-label="${pct}% do dinheiro do mês já gasto">
+        <circle cx="70" cy="70" r="${R}" fill="none" stroke="#2A2926" stroke-width="12"/>
+        <g class="anel-segs">${segs}</g>
+        <text x="70" y="72" text-anchor="middle" class="anel-pct">${pct}%</text>
+        <text x="70" y="91" text-anchor="middle" class="anel-sub">GASTO</text>
+      </svg>
+      <ul class="anel-leg">${cats.slice(0, 3).map((c) => `<li><i class="dot" style="background:${c.color}"></i>${c.label}<b>${brl(c.v)}</b></li>`).join("")}
+        ${r.aPagar ? `<li><i class="dot" style="background:#E9A23B;opacity:.6"></i>A pagar<b>${brl(r.aPagar)}</b></li>` : ""}
+        ${!cats.length && !r.aPagar ? `<li class="muted">Nenhum gasto ainda</li>` : ""}</ul>
+    </div>`;
+  }
+  function saldoCard(r, now) {
+    const tem = state.contas.length > 0;
     const total = saldoTotal();
-    const posit = state.contas.filter((c) => c.saldo > 0).reduce((t, c) => t + c.saldo, 0) || 1;
-    // Indicativo: o saldo cobre o que ainda pode ser gasto no mês?
     const folga = total - Math.max(0, r.disponivel);
-    const status = total < 0 ? { cls: "bad", txt: "Saldo negativo" }
-      : folga < 0 ? { cls: "warn", txt: "Saldo abaixo do planejado para o mês" }
-      : { cls: "ok", txt: "Saldo cobre o mês" };
-    return `<section class="card span-2 saldo" aria-labelledby="h-saldo">
-      <div class="card-head"><h2 id="h-saldo">Saldo total</h2><span class="saldo-status ${status.cls}">${status.txt}</span></div>
-      <div class="saldo-big mono ${total < 0 ? "neg" : ""}" data-count="${total}">${brl(total)}</div>
-      <div class="saldo-bar" aria-hidden="true">${state.contas.filter((c) => c.saldo > 0).map((c, k) =>
-        `<span style="flex:${c.saldo / posit};background:${CORES_CONTA[k % 6]}"></span>`).join("")}</div>
+    const status = !tem ? null : total < 0 ? { cls: "bad", txt: "Saldo negativo" }
+      : folga < 0 ? { cls: "warn", txt: "Abaixo do planejado" } : { cls: "ok", txt: "Cobre o mês" };
+    const posit = state.contas.filter((c) => c.saldo > 0).reduce((t, c) => t + c.saldo, 0) || 1;
+    return `<section class="card saldo saldo-top" aria-labelledby="h-saldo">
+      <div class="saldo-main">
+        <div class="saldo-num">
+          <div class="saldo-label"><span id="h-saldo">Saldo total</span>${status ? `<span class="saldo-status ${status.cls}">${status.txt}</span>` : ""}</div>
+          ${tem ? `<div class="saldo-big mono ${total < 0 ? "neg" : ""}" data-count="${total}">${brl(total)}</div>`
+            : `<p class="muted" style="margin:6px 0 12px">Cadastre suas contas para ver quanto você tem no total.</p>`}
+          <div class="saldo-sub">
+            <span>Gasto em ${curto(now)} <b class="mono">${brl(r.gastoTotal)}</b></span>
+            <span>Ainda pode gastar <b class="mono ${r.disponivel < 0 ? "neg" : ""}">${brl(r.disponivel)}</b></span>
+          </div>
+        </div>
+        ${anelGastos(r, now)}
+      </div>
+      ${tem ? `<div class="saldo-bar" aria-hidden="true">${state.contas.filter((c) => c.saldo > 0).map((c, k) =>
+        `<span style="flex:${c.saldo / posit};background:${CORES_CONTA[k % 6]}"></span>`).join("")}</div>` : ""}
       <ul class="contas">${state.contas.map((c, k) => `<li>
         <button type="button" class="conta" data-conta="${esc(c.id)}">
           <span class="conta-ico" style="--cor:${CORES_CONTA[k % 6]}">${ic(c.ico, 18)}</span>
           <span class="conta-info"><b>${esc(c.nome)}</b><small>atualizado ${haQuanto(c.atualizado)}</small></span>
           <span class="conta-val mono ${c.saldo < 0 ? "neg" : ""}">${brl(c.saldo)}</span>
         </button></li>`).join("")}
-        <li><button type="button" class="conta conta-add" data-colocar><span class="conta-ico">${ic("download", 18)}</span><span class="conta-info"><b>Colocar dinheiro</b><small>13º, salário, freela…</small></span></button></li>
+        ${tem ? `<li><button type="button" class="conta conta-add" data-colocar><span class="conta-ico">${ic("download", 18)}</span><span class="conta-info"><b>Colocar dinheiro</b><small>13º, salário, freela…</small></span></button></li>` : ""}
         <li><button type="button" class="conta conta-add" data-conta-nova><span class="conta-ico">${ic("plus", 18)}</span><span class="conta-info"><b>Adicionar conta</b><small>banco, carteira, poupança…</small></span></button></li>
       </ul>
     </section>`;
