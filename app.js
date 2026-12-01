@@ -83,6 +83,7 @@
     fixos: [{ id: "fx-celular", desc: "Celular", valor: 35, cat: "celular" }],
     contas: [],
     apagar: [],
+    importados: [],
   };
   const ICONES_CONTA = ["bank", "card", "cash", "piggy", "moto", "phone"];
   const EMOJI_CONTA = { "": "bank", "": "card", "": "cash", "": "piggy", "": "moto", "": "phone" }; // dados antigos
@@ -141,11 +142,11 @@
     const txt = (v, n = 60) => String(v == null ? "" : v).slice(0, n);
     const gastos = (Array.isArray(d.gastos) ? d.gastos : [])
       .filter((g) => g && isISO(g.data) && Number.isFinite(Number(g.valor)))
-      .map((g) => ({ id: txt(g.id || uid(), 40), data: g.data, desc: txt(g.desc), cat: catById(g.cat).id, valor: Math.max(0, Number(g.valor)), ...(g.contaId ? { contaId: txt(g.contaId, 40) } : {}), ...(g.apagarId ? { apagarId: txt(g.apagarId, 40) } : {}) }));
+      .map((g) => ({ id: txt(g.id || uid(), 40), data: g.data, desc: txt(g.desc), cat: catById(g.cat).id, valor: Math.max(0, Number(g.valor)), ...(g.contaId ? { contaId: txt(g.contaId, 40) } : {}), ...(g.apagarId ? { apagarId: txt(g.apagarId, 40) } : {}), ...(g.ext ? { ext: txt(g.ext, 80) } : {}) }));
     const rendas = (Array.isArray(d.rendas) ? d.rendas : [])
       .filter((r) => r && isISO(r.data) && Number.isFinite(Number(r.valor)))
       .map((r) => ({ id: txt(r.id || uid(), 40), data: r.data, desc: txt(r.desc), valor: Math.max(0, Number(r.valor)), destino: DESTINOS[r.destino] ? r.destino : "moto",
-        origem: ORIGENS.some((o) => o.id === r.origem) ? r.origem : "freela", ...(r.contaId ? { contaId: txt(r.contaId, 40) } : {}) }));
+        origem: ORIGENS.some((o) => o.id === r.origem) ? r.origem : "freela", ...(r.ext ? { ext: txt(r.ext, 80) } : {}), ...(r.contaId ? { contaId: txt(r.contaId, 40) } : {}) }));
     const fixos = Array.isArray(d.fixos)
       ? d.fixos.filter((f) => f && Number.isFinite(Number(f.valor)))
         .map((f) => ({ id: txt(f.id || uid(), 40), desc: txt(f.desc, 40), valor: Math.max(0, Number(f.valor)), cat: catById(f.cat).id }))
@@ -160,7 +161,8 @@
       .map((b) => ({ id: txt(b.id || uid(), 40), desc: txt(b.desc, 60) || "Conta", valor: Math.max(0, Number(b.valor)), venc: b.venc,
         cat: catById(b.cat).id, recorrente: b.recorrente === true, ...(b.contaId ? { contaId: txt(b.contaId, 40) } : {}),
         ...(isISO(b.pagoEm) ? { pagoEm: b.pagoEm, gastoId: txt(b.gastoId, 40) } : {}) }));
-    return { v: 3, settings: s, sim, prefs, real, gastos, rendas, fixos, contas, apagar };
+    const importados = (Array.isArray(d.importados) ? d.importados : []).filter((x) => typeof x === "string").map((x) => x.slice(0, 100)).slice(-3000);
+    return { v: 3, settings: s, sim, prefs, real, gastos, rendas, fixos, contas, apagar, importados };
   }
   let state = load();
   function save() {
@@ -824,7 +826,7 @@
         <div class="toolbar-actions">
           <button class="btn btn-sm btn-out" type="button" data-add="gasto">− Gasto</button>
           <button class="btn btn-sm btn-in" type="button" data-add="renda">+ Entrada</button>
-          <button class="btn btn-sm" type="button" data-importar>${ic("upload", 16)} Importar imagem</button>
+          <button class="btn btn-sm" type="button" data-importar>${ic("upload", 16)} Importar</button>
           <button class="btn btn-sm" type="button" data-export="${todos ? currentMonthIndex() : i}" aria-label="Exportar imagem do mês">${ic("download", 16)} Exportar</button>
         </div>
       </div>
@@ -1898,11 +1900,110 @@
     const txt = await lerComOCR(img, (p) => progresso(p, "Lendo a imagem no aparelho…"));
     return { itens: interpretarTexto(txt), observacao: "", fonte: "OCR", texto: txt };
   }
-  const escolherArquivo = () => new Promise((ok) => {
-    const inp = Object.assign(document.createElement("input"), { type: "file", accept: "image/*" });
+  const escolherArquivo = (accept = "image/*") => new Promise((ok) => {
+    const inp = Object.assign(document.createElement("input"), { type: "file", accept });
     inp.onchange = () => ok(inp.files[0] || null);
     inp.click();
   });
+
+  /* ---------- Extrato do banco (OFX ou CSV) ---------- */
+  async function lerTextoArquivo(file) {
+    const buf = await file.arrayBuffer();
+    let t = new TextDecoder("utf-8").decode(buf);
+    if (t.includes("�")) t = new TextDecoder("iso-8859-1").decode(buf); // OFX antigos vêm em latin1
+    return t;
+  }
+  const numBR = (v) => { // aceita -18.90, -18,90, 1.234,56, 1,234.56
+    let t = String(v || "").trim().replace(/[R$\s]/g, "");
+    if (/,\d{1,2}$/.test(t)) t = t.replace(/\./g, "").replace(",", ".");
+    else t = t.replace(/,/g, "");
+    const n = Number(t); return Number.isFinite(n) ? n : NaN;
+  };
+  const dataBR = (v) => {
+    v = String(v || "").trim();
+    let m = v.match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+    m = v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/); if (m) return `${m[3].length === 2 ? "20" + m[3] : m[3]}-${pad(m[2])}-${pad(m[1])}`;
+    m = v.match(/^(\d{4})(\d{2})(\d{2})/); if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+    return null;
+  };
+  function linhasCSV(txt) {
+    const prim = txt.split(/\r?\n/)[0] || "";
+    const sep = (prim.match(/;/g) || []).length > (prim.match(/,/g) || []).length ? ";" : ",";
+    const out = []; let row = [], cel = "", aspas = false;
+    for (let i = 0; i < txt.length; i++) {
+      const ch = txt[i];
+      if (aspas) { if (ch === '"' && txt[i + 1] === '"') { cel += '"'; i++; } else if (ch === '"') aspas = false; else cel += ch; continue; }
+      if (ch === '"') aspas = true;
+      else if (ch === sep) { row.push(cel); cel = ""; }
+      else if (ch === "\n" || ch === "\r") { if (ch === "\r" && txt[i + 1] === "\n") i++; row.push(cel); cel = ""; if (row.some((c) => c.trim())) out.push(row); row = []; }
+      else cel += ch;
+    }
+    row.push(cel); if (row.some((c) => c.trim())) out.push(row);
+    return out;
+  }
+  /** Classifica uma movimentação do extrato. sinal: >0 entrou, <0 saiu (na visão da conta) */
+  function classificar(desc, valor, cartao) {
+    const d = desc.toLowerCase();
+    if (cartao) {
+      if (valor < 0) return { tipo: "renda", ok: false, nota: /pagamento/.test(d) ? "pagamento da fatura (não é compra)" : "estorno/crédito no cartão" };
+      return { tipo: "gasto", ok: true };
+    }
+    if (/pagamento de fatura|pagamento da fatura|pgto fatura/.test(d)) return { tipo: "gasto", ok: false, nota: "pagamento de fatura: desmarcado para não contar as compras duas vezes", categoria: "contas" };
+    if (/aplica[cç][aã]o rdb|dinheiro guardado|guardado na caixinha|caixinha|cofrinho|aplica[cç][aã]o/.test(d) && valor < 0) return { tipo: "guardado", ok: true, nota: "dinheiro guardado" };
+    if (/resgate rdb|resgate|dinheiro resgatado/.test(d)) return { tipo: "renda", ok: false, nota: "resgate de dinheiro guardado (não é renda nova)" };
+    return valor < 0 ? { tipo: "gasto", ok: true } : { tipo: "renda", ok: true };
+  }
+  function limpaDescExtrato(d) {
+    return d.replace(/\s+/g, " ").replace(/^(Compra no d[ée]bito( via NuPay)?|Transfer[êe]ncia (recebida|enviada)( pelo Pix)?) - /i, "").replace(/ - \d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}/g, "").replace(/ - \d{3}\.\d{3}\.\d{3}-\d{2}|•••\.\d{3}\.\d{3}-••|\*{3}\.\d{3}\.\d{3}-\*{2}/g, "")
+      .replace(/ - (NU PAGAMENTOS|BCO|BANCO|ITAÚ|CAIXA)[^-]*/gi, "").replace(/Agência: ?\d+ Conta: ?[\d-]+/gi, "").trim().slice(0, 60);
+  }
+  /** Lê OFX ou CSV e devolve itens no mesmo formato da importação de imagem */
+  function interpretarExtrato(txt, nome) {
+    const itens = []; let saldo = null, banco = "";
+    if (/<OFX>|<STMTTRN>/i.test(txt)) {
+      banco = ((txt.match(/<ORG>([^<\r\n]+)/i) || [])[1] || "").trim();
+      const cartao = /<CCSTMTRS>|CREDITCARDMSGSRSV1/i.test(txt);
+      const blocos = txt.split(/<STMTTRN>/i).slice(1);
+      for (const b of blocos) {
+        const tag = (n) => ((b.match(new RegExp(`<${n}>([^<\\r\\n]+)`, "i")) || [])[1] || "").trim();
+        let valor = numBR(tag("TRNAMT")); if (!Number.isFinite(valor) || !valor) continue;
+        if (cartao) valor = -valor; // no OFX do cartão a compra vem negativa: vira gasto positivo
+        const desc = limpaDescExtrato(tag("MEMO") || tag("NAME") || "Lançamento");
+        const c = classificar(desc, cartao ? -valor : valor, false);
+        itens.push({ ...c, descricao: desc, valor: Math.abs(valor), data: dataBR(tag("DTPOSTED")) || todayISO(), categoria: c.categoria || adivinhaCat(desc.toLowerCase()), ext: tag("FITID") || "" });
+      }
+      const bal = txt.match(/<LEDGERBAL>[\s\S]*?<BALAMT>([^<\r\n]+)/i);
+      if (bal && !cartao) saldo = numBR(bal[1]);
+    } else {
+      const rows = linhasCSV(txt);
+      if (rows.length < 2) throw new Error("Não encontrei movimentações nesse arquivo.");
+      const h = rows[0].map((c) => c.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""));
+      const col = (...nomes) => h.findIndex((c) => nomes.some((n) => c === n || c.includes(n)));
+      const iData = col("data", "date"), iValor = col("valor", "amount", "value"), iDesc = col("descricao", "title", "description", "historico", "estabelecimento", "memo");
+      const iId = col("identificador", "id");
+      if (iData < 0 || iValor < 0) throw new Error("Não reconheci as colunas de data e valor desse CSV.");
+      const cartao = h.includes("title") && h.includes("amount"); // CSV da fatura do Nubank
+      for (const r of rows.slice(1)) {
+        const valorBruto = numBR(r[iValor]); if (!Number.isFinite(valorBruto) || !valorBruto) continue;
+        const desc = limpaDescExtrato((iDesc >= 0 ? r[iDesc] : "") || "Lançamento");
+        const c = classificar(desc, valorBruto, cartao);
+        itens.push({ ...c, descricao: desc, valor: Math.abs(valorBruto), data: dataBR(r[iData]) || todayISO(), categoria: c.categoria || adivinhaCat(desc.toLowerCase()),
+          ext: iId >= 0 && r[iId] ? r[iId].trim() : "" });
+      }
+      banco = /nubank|nu_/i.test(nome) ? "Nubank" : "";
+    }
+    // Não repetir o que já está no app
+    const chave = (d, v, t) => `${d}|${Math.round(v * 100)}|${t.toLowerCase().slice(0, 12)}`;
+    const ja = new Set([...state.gastos, ...state.rendas].map((g) => chave(g.data, g.valor, g.desc)));
+    const exts = new Set([...state.gastos, ...state.rendas].map((g) => g.ext).filter(Boolean).concat(state.importados));
+    for (const i of itens) {
+      i.chave = i.ext || chave(i.data, i.valor, i.descricao);
+      if (exts.has(i.chave) || ja.has(chave(i.data, i.valor, i.descricao))) { i.ok = false; i.nota = "já está no ContAi"; }
+    }
+    itens.sort((a, b) => b.data.localeCompare(a.data));
+    if (saldo != null) itens.unshift({ tipo: "saldo", ok: true, descricao: banco || "Conta do extrato", valor: Math.abs(saldo), data: todayISO(), categoria: "outros", nota: "saldo no fim do extrato" });
+    return { itens, banco };
+  }
 
   /* ---------- Importar de imagem: revisão e lançamento ---------- */
   const Importar = (() => {
@@ -1914,16 +2015,41 @@
     const TIPOS = [["gasto", "Gasto"], ["renda", "Entrada"], ["guardado", "Guardado p/ moto"], ["saldo", "Saldo de conta"]];
 
     function quadro(conteudo) {
-      dlgI.innerHTML = `<div class="sheet-body"><header class="sheet-head"><h2>${ic("upload", 16)} Importar imagem</h2>
-        <button type="button" class="icon-btn" data-close aria-label="Fechar"></button></header>${conteudo}</div>`;
+      dlgI.innerHTML = `<div class="sheet-body"><header class="sheet-head"><h2>Importar</h2>
+        <button type="button" class="icon-btn" data-close aria-label="Fechar">${ic("plus", 18).replace("<svg", '<svg style="transform:rotate(45deg)"')}</button></header>${conteudo}</div>`;
       dlgI.querySelector("[data-close]").onclick = () => dlgI.close();
       if (!dlgI.open) (dlgI.showModal ? dlgI.showModal() : dlgI.setAttribute("open", ""));
     }
     function inicio() {
-      quadro(`<p class="muted" style="margin-top:-6px">Envie um print do app do banco, um extrato, comprovante de Pix ou nota fiscal. O ContAi encontra os valores para você revisar antes de salvar.</p>
-        <div class="import-drop"><span class="drop-ic">${ic("upload", 30)}</span><b>Escolher imagem</b><small>da galeria ou tirar uma foto</small></div>
-        <label class="field" style="margin-top:12px"><span>Dica para a leitura (opcional)</span><input id="imp-dica" maxlength="120" placeholder="Ex.: é o extrato do Nubank de dezembro" /></label>`);
-      dlgI.querySelector(".import-drop").onclick = async () => { const f = await escolherArquivo(); if (f) ler(f, dlgI.querySelector("#imp-dica").value.trim()); };
+      quadro(`<p class="muted" style="margin-top:-6px">Traga as movimentações do banco para o ContAi. Você revisa tudo antes de salvar.</p>
+        <div class="import-drop" data-extrato><span class="drop-ic">${ic("download", 30)}</span><b>Extrato do banco</b><small>arquivo OFX ou CSV (conta ou fatura do cartão)</small></div>
+        <details class="imp-ajuda"><summary>Como pegar o extrato no Nubank</summary>
+          <ol><li><b>Conta:</b> no app, toque no saldo da conta → ícone de documento ou "Pedir extrato" → escolha o período → receba por e-mail.</li>
+          <li><b>Cartão:</b> na tela do cartão, abra a fatura → "Exportar fatura" (ou peça pelo e-mail).</li>
+          <li>Abra o e-mail no celular, salve o arquivo <b>.ofx</b> ou <b>.csv</b> em Arquivos e escolha ele aqui.</li></ol></details>
+        <div class="import-drop" data-imagem style="margin-top:10px"><span class="drop-ic">${ic("image", 30)}</span><b>Imagem</b><small>print do app, comprovante de Pix ou nota fiscal</small></div>
+        <label class="field" style="margin-top:12px"><span>Dica para ler a imagem (opcional)</span><input id="imp-dica" maxlength="120" placeholder="Ex.: é o extrato do Nubank de dezembro" /></label>`);
+      dlgI.querySelector("[data-imagem]").onclick = async () => { const f = await escolherArquivo(); if (f) ler(f, dlgI.querySelector("#imp-dica").value.trim()); };
+      dlgI.querySelector("[data-extrato]").onclick = async () => {
+        const f = await escolherArquivo(".ofx,.csv,.txt,application/x-ofx,text/csv,text/plain");
+        if (f) lerExtrato(f);
+      };
+    }
+    async function lerExtrato(file) {
+      try {
+        const txt = await lerTextoArquivo(file);
+        const { itens: lidos, banco } = interpretarExtrato(txt, file.name);
+        itens = lidos.map((i) => ({ conta: "", ...i, ok: i.ok !== false }));
+        const contaBanco = state.contas.find((c) => banco && c.nome.toLowerCase().includes(banco.toLowerCase().split(" ")[0]));
+        for (const i of itens) if (i.tipo === "saldo" && contaBanco) i.conta = contaBanco.id;
+        const novos = itens.filter((i) => i.ok).length, repetidos = itens.filter((i) => i.nota === "já está no ContAi").length;
+        Sfx.play("pop");
+        revisar({ fonte: "arquivo", observacao: `${banco ? banco + ": " : ""}${plural(itens.length, "movimentação encontrada", "movimentações encontradas")}, ${plural(novos, "marcada", "marcadas")} para importar${repetidos ? ` (${repetidos} já estavam no app)` : ""}.` });
+      } catch (e) {
+        Sfx.play("erro");
+        quadro(`<div class="empty"><b>Não consegui ler o arquivo</b>${esc(e.message || "Use o arquivo .ofx ou .csv que o banco manda por e-mail.")}</div><button class="btn btn-primary" type="button" id="imp-de-novo">Tentar de novo</button>`);
+        dlgI.querySelector("#imp-de-novo").onclick = inicio;
+      }
     }
     async function ler(file, dica) {
       const prev = URL.createObjectURL(file);
@@ -1941,7 +2067,7 @@
       }
     }
     function linha(it, k) {
-      const contasOpt = state.contas.map((c) => `<option value="${esc(c.id)}" ${it.conta === c.id ? "selected" : ""}>${c.ico} ${esc(c.nome)}</option>`).join("");
+      const contasOpt = state.contas.map((c) => `<option value="${esc(c.id)}" ${it.conta === c.id ? "selected" : ""}>${esc(c.nome)}</option>`).join("");
       return `<li class="imp-item ${it.ok ? "" : "off"}" data-k="${k}">
         <label class="imp-check"><input type="checkbox" data-f="ok" ${it.ok ? "checked" : ""} aria-label="Importar este item" /></label>
         <div class="imp-fields">
@@ -1953,20 +2079,22 @@
           <div class="imp-row">
             ${it.tipo === "saldo" ? `<select data-f="conta" aria-label="Conta">${contasOpt}<option value="" ${!it.conta ? "selected" : ""}>+ Criar conta nova</option></select>`
               : `<input class="input" type="date" data-f="data" value="${it.data}" aria-label="Data" />`}
-            ${it.tipo === "gasto" ? `<select data-f="categoria" aria-label="Categoria">${CATS.map((c) => `<option value="${c.id}" ${it.categoria === c.id ? "selected" : ""}>${c.ico} ${c.label}</option>`).join("")}</select>`
+            ${it.tipo === "gasto" ? `<select data-f="categoria" aria-label="Categoria">${CATS.map((c) => `<option value="${c.id}" ${it.categoria === c.id ? "selected" : ""}>${c.label}</option>`).join("")}</select>`
               : it.tipo === "renda" && state.contas.length ? `<select data-f="conta" aria-label="Conta"><option value="">Sem conta</option>${contasOpt}</select>` : ""}
           </div>
+          ${it.nota ? `<small class="imp-nota">${esc(it.nota)}</small>` : ""}
         </div></li>`;
     }
     function revisar(r) {
       const n = itens.filter((i) => i.ok).length;
       quadro(`${r.observacao ? `<p class="imp-obs">${esc(r.observacao)}</p>` : ""}
-        <p class="hint" style="margin:-4px 0 10px">Lido ${r.fonte === "IA" ? "pela IA" : "no aparelho (OCR)"}. Confira os valores e o tipo de cada item antes de salvar.</p>
+        <p class="hint" style="margin:-4px 0 10px">${r.fonte === "arquivo" ? "Lido do arquivo do banco. Os itens já lançados e os pagamentos de fatura vêm desmarcados." : `Lido ${r.fonte === "IA" ? "pela IA" : "no aparelho (OCR)"}.`} Confira o tipo de cada item antes de salvar.</p>
+        ${itens.length > 4 ? `<div class="actions" style="margin-bottom:10px"><button class="btn btn-sm" type="button" id="imp-todos">${itens.every((i) => i.ok) ? "Desmarcar todos" : "Marcar todos"}</button></div>` : ""}
         ${itens.length ? `<ul class="imp-list">${itens.map(linha).join("")}</ul>`
           : `<div class="empty"><b>Nenhum valor encontrado</b>Tente uma imagem mais nítida ou adicione manualmente.</div>`}
         <div class="actions" style="margin-top:12px">
           <button class="btn btn-sm" type="button" id="imp-add">+ Item manual</button>
-          <button class="btn btn-sm" type="button" id="imp-outra">Outra imagem</button>
+          <button class="btn btn-sm" type="button" id="imp-outra">Outro arquivo ou imagem</button>
         </div>
         <button class="btn btn-primary" type="button" id="imp-salvar" style="margin-top:12px" ${n ? "" : "disabled"}>Importar ${plural(n, "item", "itens")}</button>`);
       dlgI.querySelectorAll(".imp-item").forEach((li) => {
@@ -1981,6 +2109,8 @@
       });
       dlgI.querySelector("#imp-add").onclick = () => { itens.push({ tipo: "gasto", descricao: "", valor: 0, data: todayISO(), categoria: "outros", ok: true, conta: "" }); revisar(r); };
       dlgI.querySelector("#imp-outra").onclick = inicio;
+      const todos = dlgI.querySelector("#imp-todos");
+      if (todos) todos.onclick = () => { const v = !itens.every((i) => i.ok); itens.forEach((i) => { i.ok = v; }); revisar(r); };
       dlgI.querySelector("#imp-salvar").onclick = () => salvar();
     }
     function salvar() {
@@ -1989,8 +2119,9 @@
       const antes = totalGuardado(); let n = 0;
       for (const i of sel) {
         const desc = (i.descricao || "").trim() || (i.tipo === "gasto" ? "Gasto" : i.tipo === "renda" ? "Entrada" : "Importado");
-        if (i.tipo === "gasto") { state.gastos.push({ id: uid(), data: i.data, desc, cat: i.categoria || "outros", valor: i.valor, ...(i.conta ? { contaId: i.conta } : {}) }); if (i.conta) moverSaldo(i.conta, -i.valor); }
-        else if (i.tipo === "renda") { state.rendas.push({ id: uid(), data: i.data, desc, valor: i.valor, destino: "livre", origem: "outro", ...(i.conta ? { contaId: i.conta } : {}) }); if (i.conta) moverSaldo(i.conta, i.valor); }
+        const ext = i.ext ? { ext: i.ext } : {};
+        if (i.tipo === "gasto") { state.gastos.push({ id: uid(), data: i.data, desc, cat: i.categoria || "outros", valor: i.valor, ...ext, ...(i.conta ? { contaId: i.conta } : {}) }); if (i.conta) moverSaldo(i.conta, -i.valor); }
+        else if (i.tipo === "renda") { state.rendas.push({ id: uid(), data: i.data, desc, valor: i.valor, destino: "livre", origem: "outro", ...ext, ...(i.conta ? { contaId: i.conta } : {}) }); if (i.conta) moverSaldo(i.conta, i.valor); }
         else if (i.tipo === "guardado") {
           const k = indiceDaData(i.data);
           if (k >= 0) setReal(k, { moto: Math.round(((realMoto(k) ?? 0) + i.valor) * 100) / 100 });
@@ -2000,8 +2131,10 @@
           if (c) Object.assign(c, { saldo: i.valor, atualizado: todayISO() });
           else state.contas.push({ id: uid(), nome: desc.slice(0, 30), ico: "bank", saldo: i.valor, atualizado: todayISO() });
         }
+        if (i.chave) state.importados.push(i.chave);
         n++;
       }
+      state.importados = state.importados.slice(-3000);
       save(); dlgI.close();
       if (totalGuardado() > antes) celebrarGuardado(antes, totalGuardado() - antes);
       else { Sfx.play("coin"); toast(plural(n, "item importado", "itens importados")); }

@@ -33,8 +33,16 @@ Importe o repositório no Vercel (Framework Preset: **Other**, sem comando de bu
 - **Android (Chrome):** menu ⋮ → *Instalar app*.
 - **iPhone (Safari):** Compartilhar → *Adicionar à Tela de Início*.
 
+## Importar extrato do banco (OFX ou CSV)
+Em **Gastos → Importar → Extrato do banco** escolha o arquivo que o Nubank manda por e-mail:
+- **Conta:** toque no saldo → pedir extrato → escolha o período. Aceita `.ofx` e `.csv` (`Data,Valor,Identificador,Descrição`).
+- **Cartão:** abra a fatura → exportar. Aceita o `.csv` da fatura (`date,title,amount`) e `.ofx`.
+- Outros bancos: qualquer CSV com colunas de data e valor (vírgula ou ponto e vírgula).
+
+O ContAi sugere a categoria, marca aplicações RDB/caixinha como dinheiro guardado, desmarca pagamento de fatura e resgates (para não contar duas vezes) e pula o que já foi importado antes. No OFX da conta, o saldo final atualiza a conta.
+
 ## Importar imagens
-Em **Gastos → Importar imagem** (ou no 📎 do assistente) envie um print do app do banco, extrato, comprovante ou nota fiscal.
+Em **Gastos → Importar → Imagem** (ou no 📎 do assistente) envie um print do app do banco, extrato, comprovante ou nota fiscal.
 O ContAi encontra os valores e você revisa cada item antes de salvar como **gasto**, **renda extra**, **guardado p/ moto** ou **saldo de conta**.
 Na edição de uma conta, **Ler saldo de um print** preenche o saldo sozinho.
 Com o assistente ligado, a leitura é feita pela IA; sem ele, o próprio aparelho lê a imagem (OCR com Tesseract, baixado na primeira vez).

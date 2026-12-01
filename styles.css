@@ -619,3 +619,10 @@ a { color: inherit; }
 .fut.vencida .info small { color: var(--neg); }
 .futuros .btn-pay { background: var(--text); color: var(--bg); border-color: var(--text); }
 .link-btn-lg { border: 0; background: none; padding: 0; cursor: pointer; font: 500 14px var(--sans); }
+
+/* Importar extrato */
+.imp-nota { color: var(--amber); font-size: 12px; }
+.imp-item.off .imp-nota { color: var(--muted); }
+.imp-ajuda { margin: 8px 2px 0; font-size: 13.5px; color: var(--muted); }
+.imp-ajuda summary { cursor: pointer; color: var(--text); font-weight: 500; padding: 6px 0; }
+.imp-ajuda ol { margin: 4px 0 0; padding-left: 18px; display: grid; gap: 6px; }
