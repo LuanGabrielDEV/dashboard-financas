@@ -73,7 +73,7 @@
       salario: 1411, notebook: 375, notebookTotal: 12, notebookAntes: 0,
       matricula: 722, matriculaMeses: [6],
       motoMes: 400, meta: 4500, inicial: 0,
-      diaSalario: 5, diaNotebook: 10, diaMatricula: 10, nbInicio: 1,
+      diaSalario: 5, diaNotebook: 10, diaMatricula: 10, nbInicio: 1, motoInicio: 1,
     },
     sim: { modelo: "crosser", preco: 14000, entrada: null, juros: 2.5, prazo: 48, gasolina: 80, ipva: 240, seguro: 0, manutencao: 50 },
     prefs: { som: true, iaToken: "" },
@@ -109,6 +109,7 @@
     s.notebookAntes = Math.min(s.notebookTotal, Math.round(s.notebookAntes));
     for (const k of ["diaSalario", "diaNotebook", "diaMatricula"]) s[k] = Math.min(28, Math.max(1, Math.round(s[k])));
     s.nbInicio = s.nbInicio === 0 ? 0 : 1; // 1ª parcela do plano: dez/2026 (0) ou jan/2027 (1)
+    s.motoInicio = Math.min(N - 1, Math.max(0, Math.round(s.motoInicio))); // mês em que começa a guardar (padrão: jan/2027)
     s.matriculaMeses = Array.isArray(ds.matriculaMeses)
       ? [...new Set(ds.matriculaMeses.map(Number).filter((m) => m >= 0 && m < 12))].sort((a, b) => a - b)
       : [...DEFAULTS.settings.matriculaMeses];
@@ -227,7 +228,7 @@
       const doSalario = temMatricula && i === 0; // no primeiro mês ainda não há reserva
       const reserva = doSalario ? 0 : reservaMes;
       const matricula = temMatricula ? s.matricula : 0;
-      const moto = s.motoMes;
+      const moto = i >= s.motoInicio ? s.motoMes : 0; // antes do mês de início, não guarda para a moto
       const sobra = s.salario - notebook - reserva - moto - (doSalario ? matricula : 0);
       saldo = saldo + reserva - (temMatricula && !doSalario ? matricula : 0);
       motoPlan += moto;
@@ -401,7 +402,7 @@
       else if (b.venc <= em3) out.push({ tipo: "aviso", txt: `${b.desc} (${brl(b.valor)}) vence ${b.venc === hoje ? "hoje" : "dia " + Number(b.venc.slice(8))}`, acao: "pagar", id: b.id });
     }
     const rMes = resumoMes(plan, i);
-    if (dia >= daysInMonth(i) - 2 && rMes.disponivel >= 1) out.push({ tipo: "aviso", txt: `Sobrou ${brl(rMes.disponivel)} em ${nomeMes(i).toLowerCase()}. Mandar para a moto?`, acao: "sobra", i });
+    if (i >= s.motoInicio && dia >= daysInMonth(i) - 2 && rMes.disponivel >= 1) out.push({ tipo: "aviso", txt: `Sobrou ${brl(rMes.disponivel)} em ${nomeMes(i).toLowerCase()}. Mandar para a moto?`, acao: "sobra", i });
     if (i > 0 && dia <= 7) {
       const rAnt = resumoMes(plan, i - 1);
       if (rAnt.disponivel >= 1) out.push({ tipo: "aviso", txt: `Sobrou ${brl(rAnt.disponivel)} em ${nomeMes(i - 1).toLowerCase()}. Mandar para a moto?`, acao: "sobra", i: i - 1 });
@@ -1155,6 +1156,8 @@
           <div class="settings-grid">
             ${money("meta", "Valor da entrada")}
             ${money("motoMes", "Guardar por mês")}
+            <label class="field"><span>Começar a guardar em</span>
+              <select name="motoInicio">${PER.map((p, k) => `<option value="${k}" ${s.motoInicio === k ? "selected" : ""}>${nomeMesAno(k)}</option>`).join("")}</select></label>
             ${money("inicial", "Já guardado antes de dezembro/2026")}
           </div>
           <div class="card-head" style="margin-top:8px"><h2>Dias de cada coisa</h2></div>
@@ -1221,6 +1224,7 @@
       if (!Number.isInteger(tot) || tot < 0 || tot > 60) return fail("Total de parcelas do notebook: um número de 0 a 60.");
       if (!Number.isInteger(antes) || antes < 0 || antes > tot) return fail("Parcelas já pagas: de 0 até o total de parcelas.");
       next.notebookTotal = tot; next.notebookAntes = antes; next.nbInicio = fd.get("nbInicio") === "0" ? 0 : 1;
+      next.motoInicio = Math.min(N - 1, Math.max(0, Number(fd.get("motoInicio")) || 0));
       for (const k of ["diaSalario", "diaNotebook", "diaMatricula"]) {
         const v = Number(fd.get(k));
         if (!Number.isInteger(v) || v < 1 || v > 28) return fail("Os dias precisam ser de 1 a 28.");
