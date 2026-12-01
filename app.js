@@ -527,7 +527,7 @@
             <div class="k-value" data-count="${r.m.saldoReserva}">${brl(r.m.saldoReserva)}</div><div class="k-foot">Previsto em ${curto(now)}</div></section>
         </div>
 
-        ${apagarCard(now)}
+        ${futurosCard(now, plan)}
 
         ${ultimosCard()}
 
@@ -588,6 +588,8 @@
     const va = view.querySelector("[data-ver-apagar]");
     if (va) va.addEventListener("click", () => { aba = "apagar"; filtroMes = String(currentMonthIndex()); });
     bindApagar(renderPainel);
+    const ft = view.querySelector("[data-fut-todos]");
+    if (ft) ft.addEventListener("click", () => { futurosTodos = !futurosTodos; Sfx.play("tap"); renderPainel(); });
     view.querySelectorAll("[data-sobra]").forEach((b) => b.addEventListener("click", () => Sobra.abrir(Number(b.dataset.sobra))));
     view.querySelectorAll("[data-conta]").forEach((b) => b.addEventListener("click", () => openConta(b.dataset.conta)));
     view.querySelectorAll("[data-add]").forEach((b) => b.addEventListener("click", () => openDialog(b.dataset.add)));
@@ -676,24 +678,58 @@
       ${compacto ? "" : `<button class="icon-btn" type="button" data-del-apagar="${esc(b.id)}" aria-label="Remover ${esc(b.desc)}">${lixo}</button>`}
     </li>`;
   }
-  function apagarCard(now) {
-    const pend = pendentesTodas().filter((b) => b.venc <= FIM);
-    const doMes = pend.filter((b) => b.venc.startsWith(monthPrefix(now)) || b.venc < todayISO());
-    const total = soma(doMes);
-    if (!state.apagar.length) {
-      return `<section class="card span-2 saldo-vazio" aria-labelledby="h-apagar">
-        <div><h2 id="h-apagar">Contas a pagar</h2>
-        <p class="muted">Anote faturas, assinaturas e boletos que ainda vão vencer. O app já desconta do que sobra no mês e avisa no vencimento.</p></div>
-        <button class="btn btn-sm" type="button" data-add="apagar">Adicionar conta a pagar</button>
-      </section>`;
+  /** Tudo o que ainda vai sair: contas a pagar, notebook, matrícula e fixos, mês a mês */
+  let futurosTodos = false;
+  const diaDoMes = (k, dia) => `${PER[k].a}-${pad(PER[k].m + 1)}-${pad(Math.min(dia, daysInMonth(k)))}`;
+  function futurosDoMes(k, plan, now) {
+    const s = state.settings, its = [];
+    const hoje = todayISO();
+    for (const b of state.apagar) {
+      if (b.pagoEm) continue;
+      const doMes = b.venc.startsWith(monthPrefix(k)) || (k === now && b.venc < monthPrefix(k));
+      if (doMes) its.push({ desc: b.desc, valor: b.valor, venc: b.venc, cor: catById(b.cat).color, ico: catById(b.cat).ico,
+        nota: b.recorrente ? "todo mês" : "", atrasada: b.venc < hoje, pagar: `data-pagar="${esc(b.id)}"` });
     }
-    return `<section class="card span-2" aria-labelledby="h-apagar">
-      <div class="card-head"><h2 id="h-apagar">A pagar em ${nomeMes(now).toLowerCase()}</h2>
+    const nbN = nbNumero(s, k);
+    if (nbN != null && !nbPago(k)) {
+      const venc = diaDoMes(k, s.diaNotebook);
+      its.push({ desc: `Parcela ${nbN}/${s.notebookTotal} do notebook`, valor: s.notebook, venc, cor: "#8C9EFF", ico: "laptop", atrasada: venc < hoje && k <= now, pagar: `data-nb-pay="${k}"` });
+    }
+    if (plan[k].matricula) its.push({ desc: "Matrícula da faculdade", valor: plan[k].matricula, venc: diaDoMes(k, s.diaMatricula), cor: "#8C9EFF", ico: "cap", nota: plan[k].doSalario ? "" : "sai da reserva", reserva: !plan[k].doSalario });
+    for (const f of state.fixos) its.push({ desc: f.desc, valor: f.valor, venc: null, cor: catById(f.cat).color, ico: catById(f.cat).ico, nota: "fixo, todo mês", fixo: true });
+    return its.sort((a, b) => (a.venc || "9999").localeCompare(b.venc || "9999"));
+  }
+  function futurosCard(now, plan) {
+    const ultimo = isPreYear() ? 0 : now;
+    const meses = [];
+    for (let k = ultimo; k < N; k++) {
+      const its = futurosDoMes(k, plan, now);
+      if (!its.length) continue;
+      const total = its.filter((x) => !x.reserva).reduce((t, x) => t + x.valor, 0);
+      meses.push({ k, its, total });
+    }
+    const visiveis = futurosTodos ? meses : meses.slice(0, 3);
+    const tres = meses.filter((m) => m.k < ultimo + 3).reduce((t, m) => t + m.total, 0);
+    const mesAtual = meses.find((m) => m.k === ultimo);
+    const linha = (x) => `<li class="tx fut ${x.atrasada ? "vencida" : ""}">
+        <span class="cat-ico" style="--cor:${x.cor}">${ic(x.ico)}</span>
+        <div class="info"><b>${esc(x.desc)}</b><small>${x.venc ? (x.atrasada ? "vencida em " : "vence ") + fmtDate(x.venc) : ""}${x.venc && x.nota ? " · " : ""}${x.nota || ""}</small></div>
+        <span class="val">${brl(x.valor)}</span>
+        ${x.pagar ? `<button class="btn btn-sm btn-pay" type="button" ${x.pagar}>Paguei</button>` : `<span class="fut-spacer"></span>`}
+      </li>`;
+    return `<section class="card span-2 futuros" aria-labelledby="h-fut">
+      <div class="card-head"><h2 id="h-fut">Gastos futuros</h2>
         <button class="btn btn-sm" type="button" data-add="apagar">${ic("plus", 15)} Adicionar</button></div>
-      <div class="week-num"><span class="mono" data-count="${total}">${brl(total)}</span><span class="muted">${plural(doMes.length, "conta pendente", "contas pendentes")}</span></div>
-      ${pend.length ? `<ul class="list" style="margin-top:8px">${pend.slice(0, 5).map((b) => linhaApagar(b, true)).join("")}</ul>`
-        : `<p class="hint">Tudo pago por enquanto.</p>`}
-      ${pend.length > 5 || state.apagar.some((b) => b.pagoEm) ? `<a class="link-more" href="#gastos" data-ver-apagar>Ver todas as contas →</a>` : ""}
+      <div class="fut-top">
+        <div><small>Ainda sai em ${mesAtual ? nomeMes(ultimo).toLowerCase() : "este mês"}</small><b class="mono" data-count="${mesAtual ? mesAtual.total : 0}">${brl(mesAtual ? mesAtual.total : 0)}</b></div>
+        <div><small>Próximos 3 meses</small><b class="mono">${brl(tres)}</b></div>
+      </div>
+      ${visiveis.length ? visiveis.map((m) => `
+        <div class="fut-mes"><span>${nomeMesAno(m.k)}</span><b class="mono">${brl(m.total)}</b></div>
+        <ul class="list">${m.its.map(linha).join("")}</ul>`).join("")
+        : `<div class="empty"><b>Nada para pagar</b>Adicione faturas, assinaturas, boletos e dívidas com o vencimento.</div>`}
+      ${meses.length > 3 ? `<button class="link-more link-btn-lg" type="button" data-fut-todos>${futurosTodos ? "Mostrar só os próximos 3 meses" : `Ver todos os meses (${meses.length})`}</button>` : ""}
+      <p class="hint">Fixos entram sozinhos todo mês. A matrícula sai da reserva da faculdade, por isso não soma no total.</p>
     </section>`;
   }
 
