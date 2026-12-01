@@ -133,6 +133,7 @@
         const e = {};
         if (v.moto != null && v.moto !== "" && Number.isFinite(Number(v.moto))) e.moto = Math.max(0, Number(v.moto));
         if (v.nb === true) e.nb = true;
+        if (Number(v.sobra) > 0) e.sobra = Math.round(Number(v.sobra) * 100) / 100; // sobra do mês mandada para a moto
         if (Object.keys(e).length) real[i] = e;
       }
     }
@@ -234,9 +235,10 @@
     });
   }
   function realMoto(i) { const r = state.real[i]; return r && Number.isFinite(r.moto) ? r.moto : null; }
+  const sobraGuardada = (i) => (state.real[i] && state.real[i].sobra) || 0;
   function totalGuardado() {
     let t = state.settings.inicial + rendasMotoTotal();
-    for (let i = 0; i < N; i++) t += realMoto(i) ?? 0;
+    for (let i = 0; i < N; i++) t += (realMoto(i) ?? 0) + sobraGuardada(i);
     return t;
   }
   /** Mês do plano em que a meta é atingida; -1 = já atingida; N = depois de 2027 */
@@ -245,7 +247,7 @@
     let cum = s.inicial + (comRendas ? rendasMotoAntes() : 0);
     if (cum >= s.meta) return -1;
     for (const m of plan) {
-      cum += (realMoto(m.i) ?? m.moto) + (comRendas ? soma(rendasDoMes(m.i, "moto")) : 0);
+      cum += (realMoto(m.i) ?? m.moto) + sobraGuardada(m.i) + (comRendas ? soma(rendasDoMes(m.i, "moto")) : 0);
       if (cum >= s.meta) return m.i;
     }
     return N;
@@ -268,7 +270,7 @@
     const contasMes = soma(apagarDoMes(i)); // pagas + a pagar
     const limite = m.sobra + rendaLivre - fixos; // o que pode ir para gastos do mês
     return { m, variaveis, fixos, rendaLivre, rendaMoto, aPagar, contasMes, limite,
-      disponivel: limite - variaveis - aPagar, gastoTotal: variaveis + fixos };
+      sobraGuardada: sobraGuardada(i), disponivel: limite - variaveis - aPagar - sobraGuardada(i), gastoTotal: variaveis + fixos };
   }
   function semanaAtual(plan) {
     const w = weekRange();
@@ -321,7 +323,7 @@
     const real = [];
     let cum = state.settings.inicial + rendasMotoAntes();
     for (let i = 0; i < N; i++) {
-      cum += (realMoto(i) ?? 0) + soma(rendasDoMes(i, "moto"));
+      cum += (realMoto(i) ?? 0) + sobraGuardada(i) + soma(rendasDoMes(i, "moto"));
       if (i <= now || realMoto(i) != null || rendasDoMes(i, "moto").length) real.push(cum); else break;
     }
     const max = Math.max(meta * 1.15, ...planned, ...real, 1);
@@ -397,6 +399,12 @@
     for (const b of pendentesTodas()) {
       if (b.venc < hoje) out.push({ tipo: "atraso", txt: `${b.desc} (${brl(b.valor)}) venceu em ${fmtDate(b.venc)}`, acao: "pagar", id: b.id });
       else if (b.venc <= em3) out.push({ tipo: "aviso", txt: `${b.desc} (${brl(b.valor)}) vence ${b.venc === hoje ? "hoje" : "dia " + Number(b.venc.slice(8))}`, acao: "pagar", id: b.id });
+    }
+    const rMes = resumoMes(plan, i);
+    if (dia >= daysInMonth(i) - 2 && rMes.disponivel >= 1) out.push({ tipo: "aviso", txt: `Sobrou ${brl(rMes.disponivel)} em ${nomeMes(i).toLowerCase()}. Mandar para a moto?`, acao: "sobra", i });
+    if (i > 0 && dia <= 7) {
+      const rAnt = resumoMes(plan, i - 1);
+      if (rAnt.disponivel >= 1) out.push({ tipo: "aviso", txt: `Sobrou ${brl(rAnt.disponivel)} em ${nomeMes(i - 1).toLowerCase()}. Mandar para a moto?`, acao: "sobra", i: i - 1 });
     }
     if (plan[i].matricula && dia >= s.diaMatricula - 7 && dia <= s.diaMatricula) out.push({ tipo: "aviso", txt: `Matrícula da faculdade (${brl(s.matricula)}) vence dia ${s.diaMatricula}`, acao: null, i });
     return out;
@@ -480,7 +488,7 @@
 
       ${lembretes.length ? `<section class="reminders" aria-label="Lembretes">${lembretes.map((l) => `
         <div class="reminder ${l.tipo}"><span class="r-ico">${ic(l.tipo === "atraso" ? "alert" : "bell")}</span><span class="r-txt">${esc(l.txt)}</span>
-          ${l.acao === "nb" ? `<button class="btn btn-sm" type="button" data-nb-pay="${l.i}">Paguei</button>` : l.acao === "moto" ? `<button class="btn btn-sm" type="button" data-moto-ok="${l.i}">Guardei</button>` : l.acao === "pagar" ? `<button class="btn btn-sm" type="button" data-pagar="${esc(l.id)}">Paguei</button>` : ""}</div>`).join("")}</section>` : ""}
+          ${l.acao === "nb" ? `<button class="btn btn-sm" type="button" data-nb-pay="${l.i}">Paguei</button>` : l.acao === "moto" ? `<button class="btn btn-sm" type="button" data-moto-ok="${l.i}">Guardei</button>` : l.acao === "pagar" ? `<button class="btn btn-sm" type="button" data-pagar="${esc(l.id)}">Paguei</button>` : l.acao === "sobra" ? `<button class="btn btn-sm" type="button" data-sobra="${l.i}">Guardar</button>` : ""}</div>`).join("")}</section>` : ""}
 
       ${incentivoCard({ guardado, faltam, idxMeta, sem, nb, adiantou })}
 
@@ -512,7 +520,8 @@
           <section class="card kpi"><div class="k-label"><span class="dot" style="background:#D8D1C4"></span>Gasto em ${curto(now)}</div>
             <div class="k-value" data-count="${r.gastoTotal}">${brl(r.gastoTotal)}</div><div class="k-foot">${r.fixos ? `${brl(r.fixos)} fixos + ${brl(r.variaveis)} do dia a dia` : plural(gastosDoMes(now).length, "lançamento", "lançamentos")}</div></section>
           <section class="card kpi"><div class="k-label"><span class="dot" style="background:${r.disponivel < 0 ? "#F2555A" : "#FF6B2C"}"></span>Ainda disponível</div>
-            <div class="k-value ${r.disponivel < 0 ? "neg" : ""}" data-count="${r.disponivel}">${brl(r.disponivel)}</div><div class="k-foot">${r.disponivel < 0 ? "Passou do planejado" : r.aPagar ? `Já tirando ${brl(r.aPagar)} a pagar` : "Para gastar até o fim do mês"}</div></section>
+            <div class="k-value ${r.disponivel < 0 ? "neg" : ""}" data-count="${r.disponivel}">${brl(r.disponivel)}</div><div class="k-foot">${r.disponivel < 0 ? "Passou do planejado" : r.aPagar ? `Já tirando ${brl(r.aPagar)} a pagar` : "Para gastar até o fim do mês"}</div>
+            ${r.disponivel >= 1 ? `<button class="kpi-action" type="button" data-sobra="${now}">${ic("download", 14)} Guardar o que sobrou</button>` : r.sobraGuardada ? `<div class="k-foot pos">+${brl(r.sobraGuardada)} já foram para a moto</div>` : ""}</section>
           <section class="card kpi"><div class="k-label"><span class="dot" style="background:#7FB8A4"></span>Reserva da faculdade</div>
             <div class="k-value" data-count="${r.m.saldoReserva}">${brl(r.m.saldoReserva)}</div><div class="k-foot">Previsto em ${curto(now)}</div></section>
         </div>
@@ -578,6 +587,7 @@
     const va = view.querySelector("[data-ver-apagar]");
     if (va) va.addEventListener("click", () => { aba = "apagar"; filtroMes = String(currentMonthIndex()); });
     bindApagar(renderPainel);
+    view.querySelectorAll("[data-sobra]").forEach((b) => b.addEventListener("click", () => Sobra.abrir(Number(b.dataset.sobra))));
     view.querySelectorAll("[data-conta]").forEach((b) => b.addEventListener("click", () => openConta(b.dataset.conta)));
     view.querySelectorAll("[data-add]").forEach((b) => b.addEventListener("click", () => openDialog(b.dataset.add)));
     const vt = view.querySelector("[data-ver-tudo]");
@@ -725,7 +735,7 @@
     const ant = i > 0 ? resumoMes(plan, i - 1) : null;
     const catVal = (k, c) => soma(gastosDoMes(k).filter((g) => g.cat === c.id)) + soma(state.fixos.filter((f) => f.cat === c.id));
     const cats = CATS.map((c) => ({ ...c, v: catVal(i, c), va: ant ? catVal(i - 1, c) : null })).filter((c) => c.v || c.va);
-    const guardou = (realMoto(i) ?? 0) + r.rendaMoto;
+    const guardou = (realMoto(i) ?? 0) + r.rendaMoto + r.sobraGuardada;
     const ok = r.disponivel >= 0;
     const delta = (v, va) => {
       if (va == null || (!v && !va)) return "";
@@ -743,6 +753,7 @@
         <div><small class="muted">Entradas extras</small><b class="mono">${brl(soma(rendasDoMes(i)))}</b></div>
       </div>
       ${!compacto && cats.length ? `<ul class="cat-list fech-cats">${cats.sort((a, b) => b.v - a.v).map((c) => `<li><span class="dot" style="background:${c.color}"></span>${c.label}<span class="v">${brl(c.v)}</span>${delta(c.v, c.va)}</li>`).join("")}</ul>` : ""}
+      ${r.disponivel >= 1 ? `<button class="btn btn-sm btn-sobra" type="button" data-sobra="${i}" style="margin:12px 8px 0 0">${ic("download", 15)} Guardar o que sobrou (${brl(r.disponivel)})</button>` : ""}
       ${compacto ? `<button class="btn btn-sm" type="button" data-goto-mes="${i}" style="margin-top:12px">Ver detalhes</button>` : `${ant ? `<p class="hint">▲▼ comparado com ${nomeMes(i - 1).toLowerCase()}.</p>` : ""}<button class="btn btn-sm" type="button" data-export="${i}" style="margin-top:12px">${ic("download", 16)} Exportar imagem do fechamento</button>`}
     </section>`;
   }
@@ -798,6 +809,7 @@
     view.querySelectorAll("[data-aba]").forEach((b) => b.addEventListener("click", () => { aba = b.dataset.aba; renderGastos(); }));
     view.querySelectorAll("[data-add]").forEach((b) => b.addEventListener("click", () => openDialog(b.dataset.add)));
     bindExtrato(renderGastos);
+    view.querySelectorAll("[data-sobra]").forEach((b) => b.addEventListener("click", () => Sobra.abrir(Number(b.dataset.sobra))));
     bindFixos(renderGastos);
     bindApagar(renderGastos);
     view.querySelectorAll("[data-export]").forEach((b) => b.addEventListener("click", () => exportarImagem(Number(b.dataset.export), b)));
@@ -953,6 +965,7 @@
             ${fx ? `<div><span class="muted">Gastos fixos</span><span class="mono">−${brl(fx)}</span></div>` : ""}
             <div class="total"><span>Livre p/ o dia a dia</span><span class="mono">${brl(m.sobra - fx)}</span></div>
             ${freela ? `<div><span class="muted">+ Freela p/ moto</span><span class="mono pos">+${brl(freela)}</span></div>` : ""}
+            ${sobraGuardada(m.i) ? `<div><span class="muted">+ Sobra guardada <button class="link-btn" type="button" data-undo-sobra="${m.i}">desfazer</button></span><span class="mono pos">+${brl(sobraGuardada(m.i))}</span></div>` : ""}
           </div>
           ${m.notebook ? `<button type="button" class="chip nb-chip" data-nb="${m.i}" aria-pressed="${nbPago(m.i)}">${nbPago(m.i) ? `Parcela ${m.nbN}/${s.notebookTotal} paga` : `Marcar parcela ${m.nbN}/${s.notebookTotal} como paga`}</button>` : ""}
           <div class="saved">
@@ -970,6 +983,11 @@
     }));
     view.querySelectorAll("[data-undo]").forEach((b) => b.addEventListener("click", () => {
       setReal(Number(b.dataset.undo), { moto: null }); save(); renderPlano();
+    }));
+    view.querySelectorAll("[data-undo-sobra]").forEach((b) => b.addEventListener("click", () => {
+      const i = Number(b.dataset.undoSobra);
+      if (!confirm(`Tirar ${brl(sobraGuardada(i))} de sobra guardada em ${nomeMes(i).toLowerCase()}? O saldo das contas não muda; ajuste nas contas se tiver transferido.`)) return;
+      setReal(i, { sobra: null }); save(); Sfx.play("pop"); renderPlano(); toast("Sobra desfeita");
     }));
     view.querySelectorAll("[data-nb]").forEach((b) => b.addEventListener("click", () => {
       const i = Number(b.dataset.nb), pago = !nbPago(i);
@@ -1519,6 +1537,58 @@
     renderPainel();
   });
 
+  /* ---------- Guardar o que sobrou ---------- */
+  const Sobra = (() => {
+    const d = document.createElement("dialog");
+    d.className = "sheet"; d.id = "sobra-dialog";
+    document.body.append(d);
+    d.addEventListener("click", (e) => { if (e.target === d) d.close(); });
+    function abrir(k) {
+      const plan = buildPlan(state.settings), r = resumoMes(plan, k);
+      const valor = Math.floor(r.disponivel * 100) / 100;
+      if (!(valor >= 1)) { Sfx.play("erro"); toast(`Não sobrou dinheiro em ${nomeMes(k).toLowerCase()}`); return; }
+      const destinoPadrao = state.contas.find((c) => c.ico === "moto" || c.ico === "piggy");
+      const opts = (sel) => state.contas.map((c) => `<option value="${esc(c.id)}" ${sel === c.id ? "selected" : ""}>${esc(c.nome)} · ${brl(c.saldo)}</option>`).join("");
+      d.innerHTML = `<form method="dialog" class="sheet-body" novalidate>
+        <header class="sheet-head"><h2>Guardar o que sobrou</h2>
+          <button type="button" class="icon-btn" data-x aria-label="Fechar">${ic("plus", 18).replace("<svg", '<svg style="transform:rotate(45deg)"')}</button></header>
+        <p class="sobra-lead">Sobrou <b>${brl(valor)}</b> em ${nomeMesAno(k).toLowerCase()}. Mande para a ${esc(nomeMoto())} e esse valor sai do disponível do mês.</p>
+        <label class="field"><span>Quanto guardar</span>
+          <div class="money-input"><span>R$</span><input name="v" inputmode="decimal" value="${moneyStr(valor)}" /></div>
+          <div class="chips" style="margin-top:8px">${[0.5, 1].map((f) => `<button type="button" class="chip" data-f="${f}" aria-pressed="${f === 1}">${f === 1 ? "Tudo" : "Metade"}</button>`).join("")}</div>
+        </label>
+        ${state.contas.length ? `<div class="settings-grid">
+          <label class="field"><span>Sai de</span><select name="de">${opts(state.contas[0].id)}</select></label>
+          <label class="field"><span>Vai para</span><select name="para"><option value="">Mesma conta (só marcar)</option>${opts(destinoPadrao && destinoPadrao.id)}</select></label>
+        </div>
+        <p class="hint" style="margin:-6px 0 14px">Se escolher outra conta, o app move o saldo entre elas. Faça a transferência de verdade no app do banco também.</p>` : ""}
+        <p class="form-error" data-err hidden></p>
+        <button class="btn btn-primary" type="submit">Guardar para a moto</button>
+      </form>`;
+      const f = d.querySelector("form"), inp = f.v;
+      d.querySelector("[data-x]").onclick = () => d.close();
+      f.querySelectorAll("[data-f]").forEach((b) => b.addEventListener("click", () => {
+        inp.value = moneyStr(Math.floor(valor * Number(b.dataset.f) * 100) / 100);
+        f.querySelectorAll("[data-f]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+      }));
+      f.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const v = parseMoney(inp.value), err = f.querySelector("[data-err]");
+        if (!(v > 0)) { err.textContent = "Digite um valor maior que zero."; err.hidden = false; Sfx.play("erro"); return; }
+        if (v > valor + 0.005) { err.textContent = `O máximo que sobrou é ${brl(valor)}.`; err.hidden = false; Sfx.play("erro"); return; }
+        const antes = totalGuardado();
+        setReal(k, { sobra: Math.round((sobraGuardada(k) + v) * 100) / 100 });
+        const de = f.de && f.de.value, para = f.para && f.para.value;
+        if (de && para && de !== para) { moverSaldo(de, -v); moverSaldo(para, v); }
+        save(); d.close(); render();
+        setTimeout(() => celebrarGuardado(antes, v), 60);
+      });
+      d.showModal ? d.showModal() : d.setAttribute("open", "");
+      Sfx.play("whoosh");
+    }
+    return { abrir };
+  })();
+
   /* ---------- Comemorações ---------- */
   function celebrarGuardado(antes, valor, freela = false) {
     const depois = totalGuardado(), meta = state.settings.meta;
@@ -1674,7 +1744,7 @@
       notebook: { pagas: nb.pagas, total: nb.total, falta: nb.falta },
       contas: state.contas.map((c) => ({ nome: c.nome, saldo: c.saldo })), saldoTotal: saldoTotal(),
       simulador: { moto: nomeMoto(), preco: state.sim.preco, juros: state.sim.juros, prazo: state.sim.prazo, parcela: Math.round(calcSim().parcela) },
-      porMes: plan.map((m) => ({ mes: nomeMesAno(m.i), sobra: m.sobra, gastos: soma(gastosDoMes(m.i)), renda: soma(rendasDoMes(m.i)), guardouMoto: realMoto(m.i) })),
+      porMes: plan.map((m) => ({ mes: nomeMesAno(m.i), sobra: m.sobra, gastos: soma(gastosDoMes(m.i)), renda: soma(rendasDoMes(m.i)), guardouMoto: realMoto(m.i), sobraGuardada: sobraGuardada(m.i) })),
       ultimosGastos: ult(state.gastos).map((g) => ({ data: g.data, desc: g.desc, cat: catById(g.cat).label, valor: g.valor })),
       ultimasRendas: ult(state.rendas).map((x) => ({ data: x.data, desc: x.desc, valor: x.valor, destino: x.destino })),
       contasAPagar: state.apagar.map((b) => ({ desc: b.desc, valor: b.valor, vencimento: b.venc, paga: !!b.pagoEm, todoMes: b.recorrente })),

@@ -1,6 +1,6 @@
 /* Service worker: rede primeiro (sempre a versão mais nova), cache só quando estiver offline */
-const VERSION = "contai-v16";
-const SHELL = ["/", "/index.html", "/styles.css?v=16", "/app.js?v=15", "/manifest.webmanifest", "/icons/icon.svg", "/icons/icon-192.png", "/icons/icon-512.png"];
+const VERSION = "contai-v17";
+const SHELL = ["/", "/index.html", "/styles.css?v=17", "/app.js?v=17", "/manifest.webmanifest", "/icons/icon.svg", "/icons/icon-192.png", "/icons/icon-512.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

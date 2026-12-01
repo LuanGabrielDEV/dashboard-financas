@@ -10,6 +10,7 @@ Painel pessoal (PWA) para acompanhar o orçamento de dezembro/2026 a dezembro/20
 - **Plano:** os 12 meses de 2027; toque em **Guardei** quando separar o dinheiro da moto e marque cada parcela do notebook como paga.
 - **Entradas:** freela, 13º, salário extra, presente, venda… Escolha se vai para a moto, fica livre no mês ou só é guardado na conta (soma no saldo sem mexer no orçamento).
 - **Limite da semana:** o que sobra no mês dividido por semana, com barra de progresso.
+- **Guardar o que sobrou:** no fim do mês (ou no começo do seguinte) o app mostra quanto sobrou e manda para a meta da moto com um toque, podendo mover o saldo entre contas.
 - **Contas a pagar:** faturas, assinaturas e boletos com vencimento; já descontam do disponível do mês, avisam no vencimento e, ao marcar como paga, viram gasto e saem do saldo (as recorrentes se repetem no mês seguinte).
 - **Gastos fixos:** contas que se repetem todo mês (ex.: celular R$ 35); dá para adicionar quantos quiser.
 - **Fechamento do mês:** resumo com gasto, sobra, quanto guardou e comparação por categoria com o mês anterior.
