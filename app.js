@@ -411,7 +411,7 @@
     for (const d of data) {
       if (!d.v) continue;
       const len = (d.v / total) * c;
-      segs += `<circle cx="70" cy="70" r="${r}" fill="none" stroke="${d.color}" stroke-width="18"
+      segs += `<circle class="seg" data-seg-cat="${esc(d.id)}" cx="70" cy="70" r="${r}" fill="none" stroke="${d.color}" stroke-width="18"
         stroke-dasharray="${Math.max(0, len - 2).toFixed(2)} ${c.toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 70 70)"/>`;
       off += len;
     }
@@ -599,8 +599,8 @@
 
         <section class="card" aria-labelledby="h-cat">
           <div class="card-head"><h2 id="h-cat">Gastos por categoria</h2><small>dez/26 a dez/27</small></div>
-          ${porCat.some((c) => c.v) ? `<div class="donut-wrap">${donut(porCat)}
-            <ul class="cat-list">${porCat.filter((c) => c.v).sort((a, b) => b.v - a.v).map((c) => `<li><span class="dot" style="background:${c.color}"></span>${c.label}<span class="v">${brl(c.v)}</span></li>`).join("")}</ul></div>`
+          ${porCat.some((c) => c.v) ? `<div class="donut-wrap" data-detalhe="ano" role="button" tabindex="0" aria-label="Ver gastos do ano por categoria">${donut(porCat)}
+            <ul class="cat-list">${porCat.filter((c) => c.v).sort((a, b) => b.v - a.v).map((c) => `<li data-seg-cat="${esc(c.id)}"><span class="dot" style="background:${c.color}"></span>${c.label}<span class="v">${brl(c.v)}</span></li>`).join("")}</ul></div>`
             : `<div class="empty"><b>Nenhum gasto ainda</b>Toque no <b style="display:inline;font-size:inherit">+</b> para lançar o primeiro.</div>`}
         </section>
       </div>`;
@@ -646,23 +646,24 @@
     const fatia = (v, cor, extra = "") => {
       const len = (v / total) * C;
       if (len <= 0) return;
-      segs += `<circle cx="70" cy="70" r="${R}" fill="none" stroke="${cor}" stroke-width="12" ${extra}
+      segs += `<circle class="seg" cx="70" cy="70" r="${R}" fill="none" stroke="${cor}" stroke-width="12" ${extra}
         stroke-dasharray="${Math.max(0.5, len - gap).toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 70 70)"/>`;
       off += len;
     };
-    cats.forEach((c) => fatia(c.v, c.color));
-    if (r.aPagar) fatia(r.aPagar, "#E9A23B", 'stroke-opacity=".3"');
+    cats.forEach((c) => fatia(c.v, c.color, `data-seg-cat="${esc(c.id)}"`));
+    if (r.aPagar) fatia(r.aPagar, "#E9A23B", 'stroke-opacity=".3" data-seg-cat="__apagar"');
     const pct = Math.round((gasto / orcamento) * 100);
-    return `<div class="anel">
-      <svg viewBox="0 0 140 140" width="140" height="140" role="img" aria-label="${pct}% do dinheiro do mês já gasto">
+    return `<div class="anel" data-detalhe="${i}" role="button" tabindex="0" aria-label="Ver os gastos de ${nomeMes(i)}: ${pct}% do dinheiro do mês já gasto">
+      <svg viewBox="0 0 140 140" width="140" height="140" aria-hidden="true">
         <circle cx="70" cy="70" r="${R}" fill="none" stroke="#2A2926" stroke-width="12"/>
         <g class="anel-segs">${segs}</g>
         <text x="70" y="72" text-anchor="middle" class="anel-pct">${pct}%</text>
         <text x="70" y="91" text-anchor="middle" class="anel-sub">GASTO</text>
       </svg>
-      <ul class="anel-leg">${cats.slice(0, 3).map((c) => `<li><i class="dot" style="background:${c.color}"></i>${c.label}<b>${brl(c.v)}</b></li>`).join("")}
-        ${r.aPagar ? `<li><i class="dot" style="background:#E9A23B;opacity:.6"></i>A pagar<b>${brl(r.aPagar)}</b></li>` : ""}
+      <ul class="anel-leg">${cats.slice(0, 3).map((c) => `<li data-seg-cat="${esc(c.id)}"><i class="dot" style="background:${c.color}"></i>${c.label}<b>${brl(c.v)}</b></li>`).join("")}
+        ${r.aPagar ? `<li data-seg-cat="__apagar"><i class="dot" style="background:#E9A23B;opacity:.6"></i>A pagar<b>${brl(r.aPagar)}</b></li>` : ""}
         ${!cats.length && !r.aPagar ? `<li class="muted">Nenhum gasto ainda</li>` : ""}</ul>
+      <small class="anel-dica">Toque para ver os gastos</small>
     </div>`;
   }
   function saldoCard(r, now) {
@@ -1252,6 +1253,80 @@
       save(); paint();
     }));
   }
+
+  /* ---------- Detalhe dos gráficos em círculo: gastos por categoria ---------- */
+  const Detalhe = (() => {
+    const dlgD = Object.assign(document.createElement("dialog"), { className: "sheet", id: "detalhe-dialog" });
+    document.body.appendChild(dlgD);
+    dlgD.addEventListener("click", (e) => { if (e.target === dlgD || e.target.closest("[data-close]")) dlgD.close(); });
+    const fechar = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+    let escopo = "0";
+    function dados() {
+      if (escopo === "ano") {
+        const dec = mesesDecorridos();
+        return { titulo: "Gastos do plano", rotulo: "Dez/26 a dez/27", sub: "dez/26 a dez/27", gastos: state.gastos.filter((g) => noPlano(g.data)), mult: dec,
+          notaFixo: `fixo · ${plural(dec, "mês", "meses")}`, apagar: [] };
+      }
+      const k = Number(escopo);
+      return { titulo: `Gastos de ${nomeMes(k)}`, rotulo: nomeMes(k), sub: String(PER[k].a), gastos: gastosDoMes(k), mult: 1, notaFixo: "fixo · todo mês",
+        apagar: state.apagar.filter((b) => !b.pagoEm && b.venc && b.venc.startsWith(monthPrefix(k))) };
+    }
+    function itensDa(d, catId) {
+      if (catId === "__apagar") return d.apagar.map((b) => ({ desc: b.desc, valor: b.valor, nota: `vence ${fmtDate(b.venc)}`, ico: catById(b.cat).ico, cor: "#E9A23B", data: b.venc }));
+      const c = catById(catId);
+      return [
+        ...state.fixos.filter((f) => f.cat === catId && d.mult > 0).map((f) => ({ desc: f.desc, valor: f.valor * d.mult, nota: d.notaFixo, ico: f.ico || c.ico, cor: c.color, data: "" })),
+        ...d.gastos.filter((g) => g.cat === catId).sort((a, b) => b.data.localeCompare(a.data))
+          .map((g) => ({ desc: g.desc, valor: g.valor, nota: fmtDate(g.data) + (contaById(g.contaId) ? " · " + contaById(g.contaId).nome : ""), ico: c.ico, cor: c.color, data: g.data })),
+      ];
+    }
+    function grupos(d) {
+      const gs = CATS.map((c) => ({ id: c.id, label: c.label, ico: c.ico, color: c.color, v: soma(itensDa(d, c.id)) }));
+      if (d.apagar.length) gs.push({ id: "__apagar", label: "A pagar este mês", ico: "calendar", color: "#E9A23B", v: soma(d.apagar) });
+      return gs.filter((g) => g.v > 0).sort((a, b) => b.v - a.v);
+    }
+    const quadro = (h) => { dlgD.innerHTML = `<div class="sheet-body">${h}</div>`; };
+    function geral() {
+      const d = dados(), gs = grupos(d), total = gs.reduce((t, g) => t + g.v, 0);
+      quadro(`<header class="sheet-head"><h2>${d.titulo}</h2><button type="button" class="icon-btn" data-close aria-label="Fechar">${fechar}</button></header>
+        <div class="det-total"><small>${esc(d.sub)}</small><b>${brl(total)}</b></div>
+        ${gs.length ? `<ul class="det-cats">${gs.map((g) => `<li><button type="button" class="det-cat" data-ver="${esc(g.id)}">
+            <span class="cat-ico" style="--cor:${g.color}">${ic(g.ico)}</span>
+            <span class="info"><b>${esc(g.label)}</b><span class="det-bar"><i style="width:${Math.max(2, (g.v / total) * 100).toFixed(1)}%;background:${g.color}"></i></span></span>
+            <span class="det-v"><b>${brl(g.v)}</b><small>${Math.round((g.v / total) * 100)}%</small></span></button></li>`).join("")}</ul>`
+          : `<div class="empty"><b>Nenhum gasto ainda</b>Os gastos que você lançar aparecem aqui.</div>`}`);
+      dlgD.querySelectorAll("[data-ver]").forEach((b) => b.addEventListener("click", () => { Sfx.play("tap"); daCategoria(b.dataset.ver); }));
+    }
+    function daCategoria(catId) {
+      const d = dados(), its = itensDa(d, catId), total = soma(its);
+      const g = catId === "__apagar" ? { label: "A pagar este mês", ico: "calendar", color: "#E9A23B" } : catById(catId);
+      quadro(`<header class="sheet-head"><button type="button" class="btn btn-sm det-voltar" data-voltar>‹ Todas</button>
+          <button type="button" class="icon-btn" data-close aria-label="Fechar">${fechar}</button></header>
+        <div class="cat-preview"><span class="cat-ico" style="--cor:${g.color}">${ic(g.ico, 20)}</span>
+          <span class="info"><b>${esc(g.label)}</b><small class="muted">${esc(d.rotulo)} · ${plural(its.length, "item", "itens")}</small></span>
+          <b class="det-soma">${brl(total)}</b></div>
+        ${its.length ? `<ul class="list">${its.map((x) => `<li><span class="cat-ico" style="--cor:${x.cor}">${ic(x.ico)}</span>
+            <div class="info"><b>${esc(x.desc)}</b><small>${esc(x.nota)}</small></div><span class="val">${brl(x.valor)}</span></li>`).join("")}</ul>`
+          : `<div class="empty"><b>Nada nesta categoria</b></div>`}`);
+      dlgD.querySelector("[data-voltar]").onclick = () => { Sfx.play("tap"); geral(); };
+    }
+    function abrir(esc0, catId) {
+      escopo = String(esc0);
+      if (catId) daCategoria(catId); else geral();
+      if (!dlgD.open) dlgD.showModal();
+    }
+    // toque no gráfico: fatia abre a categoria; centro abre o resumo
+    document.addEventListener("click", (e) => {
+      const alvo = e.target.closest("[data-detalhe]"); if (!alvo) return;
+      const seg = e.target.closest("[data-seg-cat]");
+      Sfx.play("tap"); abrir(alvo.dataset.detalhe, seg ? seg.dataset.segCat : null);
+    });
+    document.addEventListener("keydown", (e) => {
+      const alvo = e.target.closest && e.target.closest("[data-detalhe]");
+      if (alvo && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); abrir(alvo.dataset.detalhe); }
+    });
+    return { abrir };
+  })();
 
   /* ---------- Categorias: criar, renomear, trocar ícone e cor ---------- */
   const Categorias = (() => {

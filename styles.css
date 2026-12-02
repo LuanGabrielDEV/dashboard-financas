@@ -658,3 +658,31 @@ a { color: inherit; }
 .fixo-edit:hover .info b { color: var(--accent); }
 .cat-preview .info { display: grid; min-width: 0; }
 .cat-preview .info small { font-size: 12.5px; }
+
+/* Gráficos em círculo clicáveis */
+[data-detalhe] { cursor: pointer; -webkit-tap-highlight-color: transparent; border-radius: 16px; }
+[data-detalhe]:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+[data-detalhe] .seg { transition: stroke-width .2s var(--ease), opacity .2s; }
+[data-detalhe] .seg:hover { stroke-width: 16; }
+[data-detalhe] svg:hover .seg:not(:hover) { opacity: .55; }
+[data-detalhe]:active svg { transform: scale(.97); transition: transform .12s; }
+.anel-leg li[data-seg-cat], .cat-list li[data-seg-cat] { cursor: pointer; }
+.anel-leg li[data-seg-cat]:hover, .cat-list li[data-seg-cat]:hover { color: var(--text); }
+.anel-dica { font: 500 9.5px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); opacity: .7; }
+.det-total { display: grid; gap: 2px; margin: -4px 0 16px; }
+.det-total small { color: var(--muted); font: 500 11px var(--mono); letter-spacing: .1em; text-transform: uppercase; }
+.det-total b { font: 400 38px var(--serif); font-variant-numeric: tabular-nums; }
+.det-cats { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.det-cat { width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 6px; border: 0; background: none;
+  color: var(--text); font: inherit; text-align: left; border-radius: 12px; cursor: pointer; }
+.det-cat:hover { background: color-mix(in srgb, var(--text) 5%, transparent); }
+.det-cat:active { transform: scale(.99); }
+.det-cat .info { flex: 1; min-width: 0; display: grid; gap: 7px; }
+.det-cat .info b { font-weight: 500; }
+.det-bar { height: 4px; border-radius: 4px; background: color-mix(in srgb, var(--text) 8%, transparent); overflow: hidden; }
+.det-bar i { display: block; height: 100%; border-radius: 4px; }
+.det-v { min-width: 92px; display: grid; justify-items: end; font-variant-numeric: tabular-nums; }
+.det-v b { font-weight: 500; }
+.det-v small { color: var(--muted); font-size: 12px; }
+.det-voltar { min-height: 36px; }
+.det-soma { margin-left: auto; font-weight: 500; font-variant-numeric: tabular-nums; }
