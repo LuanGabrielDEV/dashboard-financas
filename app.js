@@ -180,7 +180,7 @@
         origem: ORIGENS.some((o) => o.id === r.origem) ? r.origem : "freela", ...(r.ext ? { ext: txt(r.ext, 80) } : {}), ...(r.contaId ? { contaId: txt(r.contaId, 40) } : {}) }));
     const fixos = Array.isArray(d.fixos)
       ? d.fixos.filter((f) => f && Number.isFinite(Number(f.valor)))
-        .map((f) => ({ id: txt(f.id || uid(), 40), desc: txt(f.desc, 40), valor: Math.max(0, Number(f.valor)), cat: catById(f.cat).id }))
+        .map((f) => ({ id: txt(f.id || uid(), 40), desc: txt(f.desc, 40), valor: Math.max(0, Number(f.valor)), cat: catById(f.cat).id, ...(ICONES.includes(f.ico) ? { ico: f.ico } : {}) }))
       : clone(DEFAULTS.fixos);
     const prefs = { som: !(d.prefs && d.prefs.som === false), iaToken: String((d.prefs && d.prefs.iaToken) || "").slice(0, 80) };
     const contas = (Array.isArray(d.contas) ? d.contas : [])
@@ -729,7 +729,7 @@
       its.push({ desc: `Parcela ${nbN}/${s.notebookTotal} do notebook`, valor: s.notebook, venc, cor: "#8C9EFF", ico: "laptop", atrasada: venc < hoje && k <= now, pagar: `data-nb-pay="${k}"` });
     }
     if (plan[k].matricula) its.push({ desc: "Matrícula da faculdade", valor: plan[k].matricula, venc: diaDoMes(k, s.diaMatricula), cor: "#8C9EFF", ico: "cap", nota: plan[k].doSalario ? "" : "sai da reserva", reserva: !plan[k].doSalario });
-    for (const f of state.fixos) its.push({ desc: f.desc, valor: f.valor, venc: null, cor: catById(f.cat).color, ico: catById(f.cat).ico, nota: "fixo, todo mês", fixo: true });
+    for (const f of state.fixos) its.push({ desc: f.desc, valor: f.valor, venc: null, cor: catById(f.cat).color, ico: f.ico || catById(f.cat).ico, nota: "fixo, todo mês", fixo: true });
     return its.sort((a, b) => (a.venc || "9999").localeCompare(b.venc || "9999"));
   }
   function futurosCard(now, plan) {
@@ -981,17 +981,14 @@
       <p class="hint" style="margin:-6px 0 10px">Entram sozinhos em todos os meses. Não precisa lançar de novo.</p>
       ${state.fixos.length ? `<ul class="list">${state.fixos.map((f) => {
         const c = catById(f.cat);
-        return `<li><span class="cat-ico" style="--cor:${c.color}">${ic(c.ico)}</span>
-          <div class="info"><b>${esc(f.desc)}</b><small>${c.label} · todo mês</small></div>
-          <span class="val">${brl(f.valor)}</span>
+        return `<li class="fixo-li"><button type="button" class="fixo-edit" data-edit-fixo="${esc(f.id)}" aria-label="Editar ${esc(f.desc)}">
+          <span class="cat-ico" style="--cor:${c.color}">${ic(f.ico || c.ico)}</span>
+          <div class="info"><b>${esc(f.desc)}</b><small>${esc(c.label)} · todo mês</small></div>
+          <span class="val">${brl(f.valor)}</span></button>
           <button class="icon-btn" type="button" data-del-fixo="${esc(f.id)}" aria-label="Remover ${esc(f.desc)}">${lixo}</button></li>`;
       }).join("")}</ul>` : `<div class="empty"><b>Nenhum gasto fixo</b>Adicione contas que se repetem todo mês.</div>`}
-      <form class="fixo-form" id="fixo-form" novalidate>
-        <input class="input" name="desc" maxlength="40" placeholder="Ex.: Internet" aria-label="Nome do gasto fixo" required />
-        <div class="money-input"><span>R$</span><input name="valor" inputmode="decimal" placeholder="0,00" aria-label="Valor por mês" required /></div>
-        <select class="select" name="cat" aria-label="Categoria">${CATS.map((c) => `<option value="${c.id}">${c.label}</option>`).join("")}</select>
-        <button class="btn btn-sm" type="submit">+ Adicionar fixo</button>
-      </form>`;
+      <p class="hint" style="margin:10px 0 0">${state.fixos.length ? "Toque num fixo para mudar o valor, a categoria ou o ícone." : ""}</p>
+      <button class="btn btn-sm" type="button" id="fixo-novo" style="margin-top:10px">${ic("plus", 14)} Adicionar fixo</button>`;
   }
   function bindFixos(rerender) {
     view.querySelectorAll("[data-del-fixo]").forEach((b) => b.addEventListener("click", () => {
@@ -999,15 +996,76 @@
       if (!f || !confirm(`Remover o gasto fixo "${f.desc}"?`)) return;
       state.fixos = state.fixos.filter((x) => x.id !== f.id); save(); rerender(); toast("Gasto fixo removido");
     }));
-    const form = view.querySelector("#fixo-form");
-    if (!form) return;
-    form.addEventListener("submit", (e) => {
-      e.preventDefault();
-      const desc = form.desc.value.trim(), valor = parseMoney(form.valor.value);
-      if (!desc) { toast("Dê um nome ao gasto fixo"); form.desc.focus(); return; }
-      if (!Number.isFinite(valor) || valor <= 0) { toast("Digite um valor maior que zero"); form.valor.focus(); return; }
-      state.fixos.push({ id: uid(), desc, valor, cat: form.cat.value }); save(); rerender(); toast(`${desc} adicionado aos fixos`);
+    view.querySelectorAll("[data-edit-fixo]").forEach((b) => b.addEventListener("click", () => editarFixo(b.dataset.editFixo, rerender)));
+    const novo = view.querySelector("#fixo-novo");
+    if (novo) novo.onclick = () => editarFixo(null, rerender);
+  }
+  /** Adicionar ou editar gasto fixo: nome, valor, categoria (com "+ Nova") e ícone próprio opcional */
+  function editarFixo(id, rerender) {
+    let dlgF = document.getElementById("fixo-dialog");
+    if (!dlgF) {
+      dlgF = Object.assign(document.createElement("dialog"), { className: "sheet", id: "fixo-dialog" });
+      document.body.appendChild(dlgF);
+      dlgF.addEventListener("click", (e) => { if (e.target === dlgF || e.target.closest("[data-close]")) dlgF.close(); });
+    }
+    const atual = id ? state.fixos.find((f) => f.id === id) : null;
+    let cat = catValida(atual ? atual.cat : "celular", "outros"), ico = atual && atual.ico ? atual.ico : "";
+    const x = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+    dlgF.innerHTML = `<form class="sheet-body" novalidate>
+      <header class="sheet-head"><h2>${atual ? "Editar gasto fixo" : "Novo gasto fixo"}</h2><button type="button" class="icon-btn" data-close aria-label="Fechar">${x}</button></header>
+      <div class="cat-preview"><span class="cat-ico" id="fp-ico"></span><span class="info"><b id="fp-nome"></b><small class="muted" id="fp-val"></small></span></div>
+      <label class="field"><span>Nome</span><input name="desc" maxlength="40" placeholder="Ex.: Celular, Internet, Spotify" value="${atual ? esc(atual.desc) : ""}" required /></label>
+      <label class="field"><span>Valor por mês</span><div class="money-input"><span>R$</span><input name="valor" inputmode="decimal" placeholder="0,00" value="${atual ? moneyStr(atual.valor) : ""}" required /></div></label>
+      <fieldset class="field"><legend>Categoria</legend><div class="chips" id="fx-cats"></div></fieldset>
+      <fieldset class="field"><legend>Ícone</legend><div class="chips ico-grid" id="fx-icos"></div>
+        <p class="hint">Sem escolher, usa o ícone da categoria.</p></fieldset>
+      <p class="form-error" role="alert" hidden></p>
+      <button class="btn btn-primary" type="submit">${atual ? "Salvar fixo" : "Adicionar fixo"}</button>
+      ${atual ? `<button class="btn btn-ghost-danger" type="button" data-remover style="width:100%;margin-top:8px">Remover gasto fixo</button>` : ""}
+    </form>`;
+    const f = dlgF.querySelector("form"), erro = f.querySelector(".form-error");
+    const montaCats = () => {
+      f.querySelector("#fx-cats").innerHTML = CATS.map((c) => `<button type="button" class="chip cat-chip" data-c="${esc(c.id)}" aria-pressed="${c.id === cat}"><span class="chip-ico" style="--cor:${c.color}">${ic(c.ico, 14)}</span>${esc(c.label)}</button>`).join("")
+        + `<button type="button" class="chip chip-nova" data-nova-cat>${ic("plus", 14)} Nova</button>`;
+    };
+    const pinta = () => {
+      const c = catById(cat), p = f.querySelector("#fp-ico");
+      p.style.setProperty("--cor", c.color); p.innerHTML = ic(ico || c.ico, 20);
+      f.querySelector("#fp-nome").textContent = f.desc.value.trim() || "Novo gasto fixo";
+      const v = parseMoney(f.valor.value);
+      f.querySelector("#fp-val").textContent = `${c.label} · ${Number.isFinite(v) && v > 0 ? brl(v) + "/mês" : "todo mês"}`;
+      f.querySelectorAll("[data-c]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.c === cat)));
+      f.querySelectorAll("[data-i]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.i === (ico || c.ico))));
+    };
+    montaCats();
+    f.querySelector("#fx-icos").innerHTML = ICONES.map((i) => `<button type="button" class="chip ico-chip" data-i="${i}" aria-label="${i}">${ic(i, 20)}</button>`).join("");
+    f.addEventListener("click", (e) => {
+      if (e.target.closest("[data-nova-cat]")) {
+        dlgF.close();
+        Categorias.editar(null, (c) => { cat = c.id; montaCats(); pinta(); dlgF.showModal(); });
+        return;
+      }
+      const bc = e.target.closest("[data-c]"), bi = e.target.closest("[data-i]");
+      if (bc) { cat = bc.dataset.c; Sfx.play("tap"); pinta(); }
+      if (bi) { ico = bi.dataset.i === catById(cat).ico ? "" : bi.dataset.i; Sfx.play("tap"); pinta(); }
     });
+    f.desc.addEventListener("input", pinta); f.valor.addEventListener("input", pinta);
+    f.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const desc = f.desc.value.trim(), valor = parseMoney(f.valor.value);
+      const falha = !desc ? "Dê um nome ao gasto fixo." : !(Number.isFinite(valor) && valor > 0) ? "Digite um valor maior que zero." : "";
+      if (falha) { erro.textContent = falha; erro.hidden = false; Sfx.play("erro"); return; }
+      const dados = { desc, valor, cat };
+      if (atual) { Object.assign(atual, dados); if (ico) atual.ico = ico; else delete atual.ico; }
+      else state.fixos.push({ id: uid(), ...dados, ...(ico ? { ico } : {}) });
+      save(); Sfx.play("pop"); dlgF.close(); rerender(); toast(atual ? "Gasto fixo salvo" : `${desc} adicionado aos fixos`);
+    });
+    const rem = f.querySelector("[data-remover]");
+    if (rem) rem.onclick = () => {
+      if (!confirm(`Remover o gasto fixo "${atual.desc}"?`)) return;
+      state.fixos = state.fixos.filter((y) => y.id !== atual.id); save(); Sfx.play("pop"); dlgF.close(); rerender(); toast("Gasto fixo removido");
+    };
+    pinta(); dlgF.showModal();
   }
 
   /* ---------- Tela: Plano ---------- */

@@ -650,3 +650,11 @@ a { color: inherit; }
 .cat-item .info b { font-weight: 500; }
 .cat-item .info small { color: var(--muted); font-size: 12.5px; }
 .cat-item > .ic { color: var(--muted); }
+
+/* Gastos fixos editáveis */
+.list li.fixo-li { gap: 4px; }
+.fixo-edit { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 0; border: 0; background: none;
+  color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: 12px; }
+.fixo-edit:hover .info b { color: var(--accent); }
+.cat-preview .info { display: grid; min-width: 0; }
+.cat-preview .info small { font-size: 12.5px; }
