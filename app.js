@@ -6,7 +6,7 @@
   const ANO = 2027;
   const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
   const MES_CURTO = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
-  const CATS = [
+  const CATS_PADRAO = [
     { id: "transporte", label: "Transporte", ico: "bus", color: "#7FB8A4" },
     { id: "alimentacao", label: "Alimentação", ico: "food", color: "#E9A23B" },
     { id: "faculdade", label: "Faculdade", ico: "cap", color: "#8C9EFF" },
@@ -15,7 +15,10 @@
     { id: "contas", label: "Contas e faturas", ico: "card", color: "#C9C3B6" },
     { id: "outros", label: "Outros", ico: "box", color: "#8F8A80" },
   ];
-  const catById = (id) => CATS.find((c) => c.id === id) || CATS[CATS.length - 1];
+  let CATS = CATS_PADRAO.map((c) => ({ ...c })); // o usuário pode criar, renomear e trocar ícone/cor (state.categorias)
+  const catById = (id) => CATS.find((c) => c.id === id) || CATS.find((c) => c.id === "outros") || CATS[CATS.length - 1];
+  const catValida = (id, padrao) => (CATS.some((c) => c.id === id) ? id : CATS.some((c) => c.id === padrao) ? padrao : CATS[0].id);
+  const CORES_CAT = ["#7FB8A4", "#E9A23B", "#8C9EFF", "#D98BB0", "#B9A6F2", "#C9C3B6", "#FF6B2C", "#8FCBA3", "#F2555A", "#6FB3E0", "#E6D36A", "#8F8A80"];
   const ORIGENS = [
     { id: "freela", label: "Freela" }, { id: "decimo", label: "13º salário" }, { id: "salario", label: "Salário extra" },
     { id: "presente", label: "Presente" }, { id: "venda", label: "Venda" }, { id: "outro", label: "Outro" },
@@ -49,6 +52,22 @@
     laptop: '<rect x="4.5" y="5" width="15" height="10.5" rx="1.5"/><path d="M2.5 19h19"/>',
     chart: '<path d="M4 20V4M4 20h16M8.5 16v-4M12.5 16V9M16.5 16v-6"/>',
     sound: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/>',
+    home: '<path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5M10 20v-5.5h4V20"/>',
+    heart: '<path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.3 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/>',
+    pill: '<rect x="2.8" y="8.6" width="18.4" height="6.8" rx="3.4" transform="rotate(-45 12 12)"/><path d="m9.6 9.6 4.8 4.8"/>',
+    gift: '<rect x="3.5" y="8.5" width="17" height="4" rx="1"/><path d="M5 12.5v8h14v-8M12 8.5v12M12 8.5S7 8.5 7 6.8C7 4.5 10.5 5 12 8.5zM12 8.5s5 0 5-1.7c0-2.3-3.5-1.8-5 1.7z"/>',
+    shirt: '<path d="M8.5 3.5 4 6l1.5 4 2-1v11.5h9V9l2 1L20 6l-4.5-2.5a3.5 3.5 0 0 1-7 0z"/>',
+    dumbbell: '<path d="M6.5 7v10M17.5 7v10M3.5 9.5v5M20.5 9.5v5M6.5 12h11"/>',
+    paw: '<circle cx="6.5" cy="10.5" r="1.7"/><circle cx="10" cy="6.5" r="1.7"/><circle cx="14.5" cy="6.5" r="1.7"/><circle cx="18" cy="10.5" r="1.7"/><path d="M12 12.5c-2.8 0-5 3.2-5 5.3 0 1.6 1.4 2.2 2.7 2.2 1 0 1.5-.5 2.3-.5s1.3.5 2.3.5c1.3 0 2.7-.6 2.7-2.2 0-2.1-2.2-5.3-5-5.3z"/>',
+    game: '<path d="M7 8h10a4 4 0 0 1 4 4.5l-.5 3.2a2.4 2.4 0 0 1-4.2 1.1L14.5 15h-5l-1.8 1.8a2.4 2.4 0 0 1-4.2-1.1L3 12.5A4 4 0 0 1 7 8z"/><path d="M7.5 11v3M6 12.5h3M16 11.5h.01M17.5 13.5h.01"/>',
+    fuel: '<path d="M5 20.5V5a1.5 1.5 0 0 1 1.5-1.5h6A1.5 1.5 0 0 1 14 5v15.5M3.5 20.5h12M5 10h9M14 8.5l3 2.5v6.5a1.5 1.5 0 0 0 3 0V8l-2.5-2.5"/>',
+    coffee: '<path d="M4.5 9h12v5.5a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5zM16.5 10.5h1.5a2.5 2.5 0 0 1 0 5h-1.5M8 3.5v2.5M11.5 3.5v2.5"/>',
+    book: '<path d="M4.5 18.5v-13a2 2 0 0 1 2-2h13v14h-13a2 2 0 0 0 0 4h13v-4"/>',
+    music: '<path d="M9 18V5.5l10.5-2V16"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17" cy="16" r="2.5"/>',
+    plane: '<path d="M21 4.5c-.8-.8-2.3-.6-3.3.4L14 8.5 5.5 6 4 7.5l7 4-3 3-3-.5-1 1 3.5 2 2 3.5 1-1-.5-3 3-3 4 7 1.5-1.5-2.5-8.5 3.6-3.7c1-1 1.2-2.5.4-3.3z"/>',
+    wrench: '<path d="M15 4.5a4.5 4.5 0 0 0-4.3 5.8L4 17a2.1 2.1 0 0 0 3 3l6.7-6.7A4.5 4.5 0 0 0 19.5 9l-2.8 2.8-3-.5-.5-3L16 5.5a4.5 4.5 0 0 0-1-.9z"/>',
+    cart: '<path d="M3 4h2.5l2 11h10.5l2-8H6.5"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/>',
+    star: '<path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.9z"/>',
     calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
   };
   const ic = (n, size = 18) => `<svg class="ic" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n] || ICONS.box}</svg>`;
@@ -84,8 +103,11 @@
     contas: [],
     apagar: [],
     importados: [],
+    categorias: CATS_PADRAO.map((c) => ({ ...c })),
   };
-  const ICONES_CONTA = ["bank", "card", "cash", "piggy", "moto", "phone"];
+  const ICONES = ["bus", "moto", "fuel", "plane", "food", "coffee", "cart", "home", "phone", "laptop", "cap", "book", "heart", "pill", "dumbbell",
+    "shirt", "gift", "ticket", "game", "music", "paw", "wrench", "card", "bank", "cash", "piggy", "briefcase", "star", "box"];
+  const ICONES_CONTA = ICONES;
   const EMOJI_CONTA = { "": "bank", "": "card", "": "cash", "": "piggy", "": "moto", "": "phone" }; // dados antigos
 
   /* ---------- Estado ---------- */
@@ -97,8 +119,8 @@
   function load() {
     try {
       const raw = localStorage.getItem(KEY);
-      return raw ? sanitize(JSON.parse(raw)) : clone(DEFAULTS);
-    } catch { return clone(DEFAULTS); }
+      return sanitize(raw ? JSON.parse(raw) : clone(DEFAULTS));
+    } catch { return sanitize(clone(DEFAULTS)); }
   }
   function sanitize(d) {
     d = d && typeof d === "object" ? d : {};
@@ -140,6 +162,15 @@
       }
     }
     const txt = (v, n = 60) => String(v == null ? "" : v).slice(0, n);
+    // categorias primeiro: os lançamentos abaixo dependem delas
+    const vistos = new Set();
+    let categorias = (Array.isArray(d.categorias) ? d.categorias : [])
+      .filter((c) => c && typeof c.id === "string" && c.id && !vistos.has(c.id) && vistos.add(c.id))
+      .map((c) => ({ id: txt(c.id, 40), label: txt(c.label, 24).trim() || "Categoria", ico: ICONES.includes(c.ico) ? c.ico : "box",
+        color: /^#[0-9a-f]{6}$/i.test(c.color) ? c.color : "#8F8A80" }));
+    if (!categorias.length) categorias = CATS_PADRAO.map((c) => ({ ...c }));
+    if (!categorias.some((c) => c.id === "outros")) categorias.push({ ...CATS_PADRAO.find((c) => c.id === "outros") });
+    CATS = categorias;
     const gastos = (Array.isArray(d.gastos) ? d.gastos : [])
       .filter((g) => g && isISO(g.data) && Number.isFinite(Number(g.valor)))
       .map((g) => ({ id: txt(g.id || uid(), 40), data: g.data, desc: txt(g.desc), cat: catById(g.cat).id, valor: Math.max(0, Number(g.valor)), ...(g.contaId ? { contaId: txt(g.contaId, 40) } : {}), ...(g.apagarId ? { apagarId: txt(g.apagarId, 40) } : {}), ...(g.ext ? { ext: txt(g.ext, 80) } : {}) }));
@@ -162,7 +193,7 @@
         cat: catById(b.cat).id, recorrente: b.recorrente === true, ...(b.contaId ? { contaId: txt(b.contaId, 40) } : {}),
         ...(isISO(b.pagoEm) ? { pagoEm: b.pagoEm, gastoId: txt(b.gastoId, 40) } : {}) }));
     const importados = (Array.isArray(d.importados) ? d.importados : []).filter((x) => typeof x === "string").map((x) => x.slice(0, 100)).slice(-3000);
-    return { v: 3, settings: s, sim, prefs, real, gastos, rendas, fixos, contas, apagar, importados };
+    return { v: 3, settings: s, sim, prefs, real, gastos, rendas, fixos, contas, apagar, importados, categorias };
   }
   let state = load();
   function save() {
@@ -1164,6 +1195,65 @@
     }));
   }
 
+  /* ---------- Categorias: criar, renomear, trocar ícone e cor ---------- */
+  const Categorias = (() => {
+    const dlgC = document.createElement("dialog");
+    dlgC.className = "sheet"; dlgC.id = "cat-dialog";
+    document.body.appendChild(dlgC);
+    dlgC.addEventListener("click", (e) => { if (e.target === dlgC || e.target.closest("[data-close]")) dlgC.close(); });
+    function editar(id, depois) {
+      const atual = id ? CATS.find((c) => c.id === id) : null;
+      let ico = atual ? atual.ico : "star", cor = atual ? atual.color : CORES_CAT[CATS.length % CORES_CAT.length];
+      const usos = atual ? state.gastos.filter((g) => g.cat === id).length + state.fixos.filter((f) => f.cat === id).length + state.apagar.filter((b) => b.cat === id).length : 0;
+      dlgC.innerHTML = `<form class="sheet-body" novalidate>
+        <header class="sheet-head"><h2>${atual ? "Editar categoria" : "Nova categoria"}</h2>
+          <button type="button" class="icon-btn" data-close aria-label="Fechar"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
+        <div class="cat-preview"><span class="cat-ico" id="cp-ico"></span><b id="cp-nome"></b></div>
+        <label class="field"><span>Nome</span><input name="nome" maxlength="24" placeholder="Ex.: Mercado, Academia, Pet" value="${atual ? esc(atual.label) : ""}" required /></label>
+        <fieldset class="field"><legend>Ícone</legend><div class="chips ico-grid">${ICONES.map((i) => `<button type="button" class="chip ico-chip" data-i="${i}" aria-label="${i}">${ic(i, 20)}</button>`).join("")}</div></fieldset>
+        <fieldset class="field"><legend>Cor</legend><div class="cores">${CORES_CAT.map((c) => `<button type="button" class="cor" data-cor="${c}" style="--cor:${c}" aria-label="Cor ${c}"></button>`).join("")}</div></fieldset>
+        <p class="form-error" role="alert" hidden></p>
+        <button class="btn btn-primary" type="submit">${atual ? "Salvar categoria" : "Criar categoria"}</button>
+        ${atual && id !== "outros" ? `<button class="btn btn-ghost-danger" type="button" data-excluir style="width:100%;margin-top:8px">Excluir categoria</button>
+          ${usos ? `<p class="hint" style="text-align:center">${plural(usos, "lançamento vai", "lançamentos vão")} para “${esc(catById("outros").label)}”.</p>` : ""}` : ""}
+      </form>`;
+      const f = dlgC.querySelector("form"), erro = f.querySelector(".form-error");
+      const pinta = () => {
+        f.querySelectorAll("[data-i]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.i === ico)));
+        f.querySelectorAll("[data-cor]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.cor === cor)));
+        const p = f.querySelector("#cp-ico"); p.style.setProperty("--cor", cor); p.innerHTML = ic(ico, 20);
+        f.querySelector("#cp-nome").textContent = f.nome.value.trim() || "Nova categoria";
+      };
+      f.addEventListener("click", (e) => {
+        const bi = e.target.closest("[data-i]"), bc = e.target.closest("[data-cor]");
+        if (bi) { ico = bi.dataset.i; Sfx.play("tap"); pinta(); }
+        if (bc) { cor = bc.dataset.cor; Sfx.play("tap"); pinta(); }
+      });
+      f.nome.addEventListener("input", pinta);
+      f.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const nome = f.nome.value.trim();
+        const repetida = CATS.find((c) => c.id !== id && c.label.toLowerCase() === nome.toLowerCase());
+        if (!nome || repetida) { erro.textContent = nome ? "Já existe uma categoria com esse nome." : "Dê um nome para a categoria."; erro.hidden = false; Sfx.play("erro"); return; }
+        let cat = atual;
+        if (cat) Object.assign(cat, { label: nome, ico, color: cor });
+        else { cat = { id: "c" + uid(), label: nome, ico, color: cor }; const o = CATS.findIndex((c) => c.id === "outros"); CATS.splice(o < 0 ? CATS.length : o, 0, cat); }
+        state.categorias = CATS; save(); Sfx.play("pop"); dlgC.close();
+        toast(atual ? "Categoria salva" : `Categoria “${nome}” criada`);
+        if (depois) depois(cat); render();
+      });
+      const del = f.querySelector("[data-excluir]");
+      if (del) del.onclick = () => {
+        if (!confirm(`Excluir a categoria "${atual.label}"?`)) return;
+        for (const lista of [state.gastos, state.fixos, state.apagar]) for (const x of lista) if (x.cat === id) x.cat = "outros";
+        CATS.splice(CATS.indexOf(atual), 1); state.categorias = CATS; save(); Sfx.play("pop"); dlgC.close(); toast("Categoria excluída");
+        if (depois) depois(catById("outros")); render();
+      };
+      pinta(); dlgC.showModal();
+    }
+    return { editar };
+  })();
+
   /* ---------- Tela: Ajustes ---------- */
   function renderAjustes() {
     const s = state.settings;
@@ -1209,6 +1299,17 @@
         </form>
 
         <section class="card">
+          <div class="card-head"><h2>Categorias</h2><button class="btn btn-sm" type="button" id="cat-nova">${ic("plus", 14)} Nova</button></div>
+          <p class="muted" style="margin-top:-6px">Toque numa categoria para mudar o nome, o ícone ou a cor.</p>
+          <ul class="cat-lista">${CATS.map((c) => {
+            const n = state.gastos.filter((g) => g.cat === c.id).length + state.fixos.filter((f) => f.cat === c.id).length;
+            return `<li><button type="button" class="cat-item" data-cat-edit="${esc(c.id)}"><span class="cat-ico" style="--cor:${c.color}">${ic(c.ico)}</span>
+              <span class="info"><b>${esc(c.label)}</b><small>${n ? plural(n, "lançamento", "lançamentos") : "sem lançamentos"}</small></span>
+              <svg class="ic" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg></button></li>`;
+          }).join("")}</ul>
+        </section>
+
+        <section class="card">
           <div class="card-head"><h2>Assistente de IA</h2><span class="tag" id="ia-status">verificando…</span></div>
           <p class="muted" style="margin-top:-6px">Analisa seus gastos, responde dúvidas e lê imagens (prints do banco, comprovantes). Precisa de internet.</p>
           <label class="field"><span>Código de acesso</span><input id="ia-token" type="password" autocomplete="off" value="${esc(state.prefs.iaToken)}" placeholder="O mesmo CONTAI_TOKEN do Vercel" /></label>
@@ -1240,6 +1341,8 @@
         </section>
       </div>`;
 
+    view.querySelector("#cat-nova").onclick = () => Categorias.editar(null, renderAjustes);
+    view.querySelectorAll("[data-cat-edit]").forEach((b) => b.addEventListener("click", () => Categorias.editar(b.dataset.catEdit, renderAjustes)));
     const form = view.querySelector("#cfg");
     let meses = [...s.matriculaMeses];
     form.querySelectorAll("[data-mm]").forEach((c) => c.addEventListener("click", () => {
@@ -1289,7 +1392,7 @@
     });
     view.querySelector("#reset").addEventListener("click", () => {
       if (!confirm("Apagar todos os lançamentos e voltar aos valores iniciais? Isso não pode ser desfeito.")) return;
-      state = clone(DEFAULTS); save(); renderAjustes(); toast("Dados apagados");
+      state = sanitize(clone(DEFAULTS)); save(); renderAjustes(); toast("Dados apagados");
     });
   }
 
@@ -1306,7 +1409,11 @@
     if (origem !== "freela" && origem !== "outro" && (!gForm.desc.value.trim() || gForm.desc.value === antiga)) gForm.desc.value = origemLabel(origem);
     if (origem === "freela" && gForm.desc.value === antiga) gForm.desc.value = "";
   }));
-  chips.innerHTML = CATS.map((c) => `<button type="button" class="chip" data-cat="${c.id}" aria-pressed="false"><i class="dot" style="background:${c.color}"></i>${c.label}</button>`).join("");
+  const montaChips = () => {
+    chips.innerHTML = CATS.map((c) => `<button type="button" class="chip cat-chip" data-cat="${esc(c.id)}" aria-pressed="false"><span class="chip-ico" style="--cor:${c.color}">${ic(c.ico, 14)}</span>${esc(c.label)}</button>`).join("")
+      + `<button type="button" class="chip chip-nova" data-nova-cat>${ic("plus", 14)} Nova</button>`;
+    press("cat", catSel);
+  };
   const press = (key, val) => dlg.querySelectorAll(`[data-${key}]`).forEach((x) =>
     x.setAttribute(key === "tipo" ? "aria-selected" : "aria-pressed", String(x.dataset[key] === val)));
   function setTipo(t) {
@@ -1323,10 +1430,11 @@
     dlg.querySelector("#destino-field").hidden = t !== "renda";
     dlg.querySelector("#origem-field").hidden = t !== "renda";
     dlg.querySelector("#rec-field").hidden = t !== "apagar";
-    if (t === "apagar" && catSel === "transporte") { catSel = "contas"; press("cat", catSel); }
-    if (t !== "apagar" && catSel === "contas") { catSel = "transporte"; press("cat", catSel); }
+    if (t === "apagar" && catSel === catValida("transporte")) { catSel = catValida("contas"); press("cat", catSel); }
+    if (t !== "apagar" && catSel === "contas") { catSel = catValida("transporte"); press("cat", catSel); }
   }
   chips.addEventListener("click", (e) => {
+    if (e.target.closest("[data-nova-cat]")) { Categorias.editar(null, (c) => { catSel = c.id; montaChips(); }); return; }
     const b = e.target.closest("[data-cat]"); if (!b) return;
     catSel = b.dataset.cat; press("cat", catSel);
   });
@@ -1335,8 +1443,8 @@
   function openDialog(t = "gasto", op = {}) {
     gForm.reset();
     gForm.data.value = todayISO();
-    catSel = "transporte"; destino = op.destino || "moto"; origem = op.origem || "freela";
-    press("cat", catSel); press("destino", destino); press("origem", origem);
+    catSel = catValida("transporte"); destino = op.destino || "moto"; origem = op.origem || "freela";
+    montaChips(); press("cat", catSel); press("destino", destino); press("origem", origem);
     const sel = gForm.conta, campo = document.getElementById("conta-field");
     campo.hidden = !state.contas.length;
     sel.innerHTML = state.contas.map((c) => `<option value="${esc(c.id)}">${esc(c.nome)} · ${brl(c.saldo)}</option>`).join("")
@@ -1388,6 +1496,7 @@
   const cDlg = document.getElementById("conta-dialog");
   const cForm = document.getElementById("conta-form");
   let contaEditando = null, icoSel = "bank";
+  cForm.querySelector("#ico-chips").classList.add("ico-grid");
   cForm.querySelector("#ico-chips").innerHTML = ICONES_CONTA.map((i) => `<button type="button" class="chip ico-chip" data-ico="${i}" aria-pressed="false" aria-label="${i}">${ic(i, 20)}</button>`).join("");
   const marcaIco = () => cForm.querySelectorAll("[data-ico]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.ico === icoSel)));
   cForm.querySelector("#ico-chips").addEventListener("click", (e) => { const b = e.target.closest("[data-ico]"); if (!b) return; icoSel = b.dataset.ico; marcaIco(); Sfx.play("tap"); });
@@ -1853,6 +1962,11 @@
     return null;
   }
   function adivinhaCat(t) {
+    const propria = CATS.find((c) => !CATS_PADRAO.some((p) => p.id === c.id) && c.label.length > 2 && t.includes(c.label.toLowerCase()));
+    if (propria) return propria.id;
+    return catValida(adivinhaPadrao(t), "outros");
+  }
+  function adivinhaPadrao(t) {
     if (/uber|99|[oô]nibus|passagem|gasolina|posto|combust|metr[oô]|estacion/.test(t)) return "transporte";
     if (/ifood|restaurante|lanche|lanchonete|mercado|padaria|a[cç]a[ií]|pizza|burger|bar\b|supermerc|food/.test(t)) return "alimentacao";
     if (/claro|vivo|\btim\b|\boi\b|internet|recarga|telefone/.test(t)) return "celular";
@@ -2120,7 +2234,7 @@
       for (const i of sel) {
         const desc = (i.descricao || "").trim() || (i.tipo === "gasto" ? "Gasto" : i.tipo === "renda" ? "Entrada" : "Importado");
         const ext = i.ext ? { ext: i.ext } : {};
-        if (i.tipo === "gasto") { state.gastos.push({ id: uid(), data: i.data, desc, cat: i.categoria || "outros", valor: i.valor, ...ext, ...(i.conta ? { contaId: i.conta } : {}) }); if (i.conta) moverSaldo(i.conta, -i.valor); }
+        if (i.tipo === "gasto") { state.gastos.push({ id: uid(), data: i.data, desc, cat: catById(i.categoria).id, valor: i.valor, ...ext, ...(i.conta ? { contaId: i.conta } : {}) }); if (i.conta) moverSaldo(i.conta, -i.valor); }
         else if (i.tipo === "renda") { state.rendas.push({ id: uid(), data: i.data, desc, valor: i.valor, destino: "livre", origem: "outro", ...ext, ...(i.conta ? { contaId: i.conta } : {}) }); if (i.conta) moverSaldo(i.conta, i.valor); }
         else if (i.tipo === "guardado") {
           const k = indiceDaData(i.data);

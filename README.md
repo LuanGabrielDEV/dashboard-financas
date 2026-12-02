@@ -17,6 +17,7 @@ Painel pessoal (PWA) para acompanhar o orçamento de dezembro/2026 a dezembro/20
 - **Simulador da moto:** Crosser 150, Bros 160 ou outra; parcela, juros, total pago, entrada ideal (parcela até 25% do salário), custos para rodar e se cabe no orçamento.
 - **Incentivo e comemorações:** mensagens de motivação conforme o progresso, confete e efeitos sonoros (desligáveis em Ajustes) ao guardar, receber freela, pagar parcela e bater metas.
 - **Lembretes:** avisos no painel (parcela, dia de guardar, matrícula) e exportação para o calendário do celular (.ics).
+- **Categorias:** em Ajustes → Categorias (ou no chip “+ Nova” ao lançar um gasto) crie categorias e troque nome, ícone e cor. Ao excluir, os lançamentos vão para “Outros”.
 - **Ajustes:** salário, contas, meta, dias de vencimento e backup (exportar/importar) dos dados.
 
 Os dados ficam salvos só no aparelho (localStorage). Depois da primeira visita o app abre offline e pode ser instalado na tela inicial.
