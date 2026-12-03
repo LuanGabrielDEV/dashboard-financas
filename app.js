@@ -103,6 +103,7 @@
     contas: [],
     apagar: [],
     importados: [],
+    fixosPagos: {},
     categorias: CATS_PADRAO.map((c) => ({ ...c })),
   };
   const ICONES = ["bus", "moto", "fuel", "plane", "food", "coffee", "cart", "home", "phone", "laptop", "cap", "book", "heart", "pill", "dumbbell",
@@ -180,7 +181,8 @@
         origem: ORIGENS.some((o) => o.id === r.origem) ? r.origem : "freela", ...(r.ext ? { ext: txt(r.ext, 80) } : {}), ...(r.contaId ? { contaId: txt(r.contaId, 40) } : {}) }));
     const fixos = Array.isArray(d.fixos)
       ? d.fixos.filter((f) => f && Number.isFinite(Number(f.valor)))
-        .map((f) => ({ id: txt(f.id || uid(), 40), desc: txt(f.desc, 40), valor: Math.max(0, Number(f.valor)), cat: catById(f.cat).id, ...(ICONES.includes(f.ico) ? { ico: f.ico } : {}) }))
+        .map((f) => ({ id: txt(f.id || uid(), 40), desc: txt(f.desc, 40), valor: Math.max(0, Number(f.valor)), cat: catById(f.cat).id, ...(ICONES.includes(f.ico) ? { ico: f.ico } : {}),
+          ...(Number(f.dia) >= 1 && Number(f.dia) <= 31 ? { dia: Math.round(Number(f.dia)) } : {}), ...(f.contaId ? { contaId: txt(f.contaId, 40) } : {}) }))
       : clone(DEFAULTS.fixos);
     const prefs = { som: !(d.prefs && d.prefs.som === false), iaToken: String((d.prefs && d.prefs.iaToken) || "").slice(0, 80) };
     const contas = (Array.isArray(d.contas) ? d.contas : [])
@@ -193,7 +195,16 @@
         cat: catById(b.cat).id, recorrente: b.recorrente === true, ...(b.contaId ? { contaId: txt(b.contaId, 40) } : {}),
         ...(isISO(b.pagoEm) ? { pagoEm: b.pagoEm, gastoId: txt(b.gastoId, 40) } : {}) }));
     const importados = (Array.isArray(d.importados) ? d.importados : []).filter((x) => typeof x === "string").map((x) => x.slice(0, 100)).slice(-3000);
-    return { v: 3, settings: s, sim, prefs, real, gastos, rendas, fixos, contas, apagar, importados, categorias };
+    // fixos pagos: { "índice do mês": { idDoFixo: { data, valor, contaId? } } }
+    const fixosPagos = {};
+    for (const [k, mes] of Object.entries(d.fixosPagos && typeof d.fixosPagos === "object" ? d.fixosPagos : {})) {
+      if (!(Number(k) >= 0 && Number(k) < N) || !mes || typeof mes !== "object") continue;
+      for (const [fid, p] of Object.entries(mes)) {
+        if (!p || !/^\d{4}-\d{2}-\d{2}$/.test(p.data)) continue;
+        (fixosPagos[k] ||= {})[txt(fid, 40)] = { data: p.data, valor: Math.max(0, Number(p.valor) || 0), ...(p.contaId ? { contaId: txt(p.contaId, 40) } : {}) };
+      }
+    }
+    return { v: 3, settings: s, sim, prefs, real, gastos, rendas, fixos, contas, apagar, importados, categorias, fixosPagos };
   }
   let state = load();
   function save() {
@@ -730,7 +741,12 @@
       its.push({ desc: `Parcela ${nbN}/${s.notebookTotal} do notebook`, valor: s.notebook, venc, cor: "#8C9EFF", ico: "laptop", atrasada: venc < hoje && k <= now, pagar: `data-nb-pay="${k}"` });
     }
     if (plan[k].matricula) its.push({ desc: "Matrícula da faculdade", valor: plan[k].matricula, venc: diaDoMes(k, s.diaMatricula), cor: "#8C9EFF", ico: "cap", nota: plan[k].doSalario ? "" : "sai da reserva", reserva: !plan[k].doSalario });
-    for (const f of state.fixos) its.push({ desc: f.desc, valor: f.valor, venc: null, cor: catById(f.cat).color, ico: f.ico || catById(f.cat).ico, nota: "fixo, todo mês", fixo: true });
+    for (const f of state.fixos) {
+      if (fixoPago(k, f.id)) continue;
+      const venc = f.dia ? diaDoMes(k, f.dia) : null;
+      its.push({ desc: f.desc, valor: f.valor, venc, cor: catById(f.cat).color, ico: f.ico || catById(f.cat).ico, nota: "fixo", fixo: true,
+        atrasada: !!venc && venc < hoje && k <= now, pagar: k <= now ? `data-fixo-pagar="${k}:${esc(f.id)}"` : "" });
+    }
     return its.sort((a, b) => (a.venc || "9999").localeCompare(b.venc || "9999"));
   }
   function futurosCard(now, plan) {
@@ -846,7 +862,7 @@
     const passado = !todos && (depoisDoPlano() || (!isPreYear() && i < currentMonthIndex()));
     const mostrarFech = !todos && (passado || gastos.length > 0 || rendas.length > 0);
     const contasLista = (todos ? state.apagar.slice() : apagarDoMes(i)).sort((a, b) => (!!a.pagoEm - !!b.pagoEm) || a.venc.localeCompare(b.venc));
-    const n = { tudo: gastos.length + rendas.length, gastos: gastos.length, rendas: rendas.length, apagar: contasLista.filter((b) => !b.pagoEm).length, fixos: state.fixos.length };
+    const n = { tudo: gastos.length + rendas.length, gastos: gastos.length, rendas: rendas.length, apagar: contasLista.filter((b) => !b.pagoEm).length, fixos: state.fixos.length - fixosPagosNoMes(todos ? currentMonthIndex() : i) };
 
     view.innerHTML = `
       ${pageHead("Lançamentos", "Gastos e renda")}
@@ -873,7 +889,7 @@
         ${[["tudo", "Tudo"], ["gastos", "Gastos"], ["rendas", "Entradas"], ["apagar", "A pagar"], ["fixos", "Fixos"]].map(([k, l]) =>
           `<button role="tab" type="button" data-aba="${k}" aria-selected="${aba === k}">${l}<span class="count">${n[k]}</span></button>`).join("")}
       </div>
-      <section class="card">${aba === "fixos" ? painelFixos() : aba === "apagar" ? listaApagar(contasLista) : extrato(aba, gastos, rendas, todos)}</section>
+      <section class="card">${aba === "fixos" ? painelFixos(todos ? currentMonthIndex() : i) : aba === "apagar" ? listaApagar(contasLista) : extrato(aba, gastos, rendas, todos)}</section>
       ${mostrarFech ? `<div style="margin-top:14px">${fechamentoCard(plan, i)}</div>` : ""}`;
 
     view.querySelector("#filtro").addEventListener("change", (e) => { filtroMes = e.target.value; renderGastos(); });
@@ -943,6 +959,25 @@
         : `<div class="empty"><b>Nada a pagar aqui</b>Adicione faturas, assinaturas e boletos com o vencimento.</div>`}`;
   }
   /** Pagar: vira gasto (no dia de hoje), mexe no saldo e, se for recorrente, cria a do mês seguinte */
+  /* Fixos: marcar como pago, mês a mês. O valor já conta no mês; pagar só tira do saldo da conta escolhida. */
+  const fixoPago = (k, id) => (state.fixosPagos[k] || {})[id] || null;
+  const fixosPagosNoMes = (k) => state.fixos.filter((f) => fixoPago(k, f.id)).length;
+  function pagarFixo(k, id) {
+    const f = state.fixos.find((x) => x.id === id); if (!f || fixoPago(k, id)) return;
+    const conta = contaById(f.contaId);
+    (state.fixosPagos[k] ||= {})[id] = { data: todayISO(), valor: f.valor, ...(conta ? { contaId: conta.id } : {}) };
+    if (conta) moverSaldo(conta.id, -f.valor);
+    save(); Sfx.play("coin");
+    const falta = state.fixos.length - fixosPagosNoMes(k);
+    toast(`${f.desc} pago${conta ? ` · saiu de ${conta.nome}` : ""}${falta ? "" : " · todos os fixos do mês pagos"}`);
+  }
+  function despagarFixo(k, id) {
+    const p = fixoPago(k, id); if (!p) return;
+    if (p.contaId && contaById(p.contaId)) moverSaldo(p.contaId, p.valor);
+    delete state.fixosPagos[k][id];
+    if (!Object.keys(state.fixosPagos[k]).length) delete state.fixosPagos[k];
+    save(); Sfx.play("pop"); toast("Pagamento do fixo desfeito");
+  }
   function pagarConta(id) {
     const b = state.apagar.find((x) => x.id === id); if (!b || b.pagoEm) return;
     const hoje = todayISO();
@@ -968,6 +1003,8 @@
     save(); Sfx.play("pop"); toast("Pagamento desfeito");
   }
   function bindApagar(rerender) {
+    view.querySelectorAll("[data-fixo-pagar]").forEach((x) => x.addEventListener("click", () => { const [k, id] = x.dataset.fixoPagar.split(":"); pagarFixo(Number(k), id); rerender(); }));
+    view.querySelectorAll("[data-fixo-despagar]").forEach((x) => x.addEventListener("click", () => { const [k, id] = x.dataset.fixoDespagar.split(":"); despagarFixo(Number(k), id); rerender(); }));
     view.querySelectorAll("[data-pagar]").forEach((x) => x.addEventListener("click", () => { pagarConta(x.dataset.pagar); rerender(); }));
     view.querySelectorAll("[data-despagar]").forEach((x) => x.addEventListener("click", () => { despagarConta(x.dataset.despagar); rerender(); }));
     view.querySelectorAll("[data-del-apagar]").forEach((x) => x.addEventListener("click", () => {
@@ -977,18 +1014,26 @@
     }));
   }
 
-  function painelFixos() {
+  function painelFixos(k) {
+    const pagos = fixosPagosNoMes(k), totalPago = state.fixos.filter((f) => fixoPago(k, f.id)).reduce((t, f) => t + f.valor, 0);
+    const hoje = todayISO();
     return `<div class="card-head"><h2>Gastos fixos</h2><small>${brl(fixosTotal())}/mês</small></div>
-      <p class="hint" style="margin:-6px 0 10px">Entram sozinhos em todos os meses. Não precisa lançar de novo.</p>
-      ${state.fixos.length ? `<ul class="list">${state.fixos.map((f) => {
-        const c = catById(f.cat);
-        return `<li class="fixo-li"><button type="button" class="fixo-edit" data-edit-fixo="${esc(f.id)}" aria-label="Editar ${esc(f.desc)}">
-          <span class="cat-ico" style="--cor:${c.color}">${ic(f.ico || c.ico)}</span>
-          <div class="info"><b>${esc(f.desc)}</b><small>${esc(c.label)} · todo mês</small></div>
-          <span class="val">${brl(f.valor)}</span></button>
-          <button class="icon-btn" type="button" data-del-fixo="${esc(f.id)}" aria-label="Remover ${esc(f.desc)}">${lixo}</button></li>`;
+      <p class="hint" style="margin:-6px 0 10px">Entram sozinhos em todos os meses. Marque cada um como pago em ${nomeMes(k).toLowerCase()}.</p>
+      ${state.fixos.length ? `<div class="fixo-prog"><span>${pagos} de ${state.fixos.length} pagos em ${curto(k)}</span><b class="mono">${brl(totalPago)} de ${brl(fixosTotal())}</b>
+        <div class="meter"><span style="width:${((totalPago / (fixosTotal() || 1)) * 100).toFixed(1)}%"></span></div></div>
+      <ul class="list">${state.fixos.map((f) => {
+        const c = catById(f.cat), p = fixoPago(k, f.id), venc = f.dia ? diaDoMes(k, f.dia) : null;
+        const atrasado = !p && venc && venc < hoje;
+        const status = p ? `pago em ${fmtDate(p.data)}${contaById(p.contaId) ? " · " + esc(contaById(p.contaId).nome) : ""}`
+          : `${esc(c.label)}${venc ? ` · ${atrasado ? "venceu" : "vence"} dia ${f.dia}` : " · todo mês"}${contaById(f.contaId) ? " · " + esc(contaById(f.contaId).nome) : ""}`;
+        return `<li class="fixo-li ${p ? "pago" : atrasado ? "vencida" : ""}"><button type="button" class="fixo-edit" data-edit-fixo="${esc(f.id)}" aria-label="Editar ${esc(f.desc)}">
+          <span class="cat-ico" style="--cor:${c.color}">${ic(p ? "check" : f.ico || c.ico)}</span>
+          <div class="info"><b>${esc(f.desc)}</b><small>${status}</small></div>
+          <span class="val">${brl(p ? p.valor : f.valor)}</span></button>
+          ${p ? `<button class="btn btn-sm" type="button" data-fixo-despagar="${k}:${esc(f.id)}">Desfazer</button>`
+            : `<button class="btn btn-sm btn-pay" type="button" data-fixo-pagar="${k}:${esc(f.id)}">Paguei</button>`}</li>`;
       }).join("")}</ul>` : `<div class="empty"><b>Nenhum gasto fixo</b>Adicione contas que se repetem todo mês.</div>`}
-      <p class="hint" style="margin:10px 0 0">${state.fixos.length ? "Toque num fixo para mudar o valor, a categoria ou o ícone." : ""}</p>
+      <p class="hint" style="margin:10px 0 0">${state.fixos.length ? "Toque num fixo para mudar o valor, o dia, a conta ou o ícone. Para remover, abra o fixo." : ""}</p>
       <button class="btn btn-sm" type="button" id="fixo-novo" style="margin-top:10px">${ic("plus", 14)} Adicionar fixo</button>`;
   }
   function bindFixos(rerender) {
@@ -1017,6 +1062,11 @@
       <div class="cat-preview"><span class="cat-ico" id="fp-ico"></span><span class="info"><b id="fp-nome"></b><small class="muted" id="fp-val"></small></span></div>
       <label class="field"><span>Nome</span><input name="desc" maxlength="40" placeholder="Ex.: Celular, Internet, Spotify" value="${atual ? esc(atual.desc) : ""}" required /></label>
       <label class="field"><span>Valor por mês</span><div class="money-input"><span>R$</span><input name="valor" inputmode="decimal" placeholder="0,00" value="${atual ? moneyStr(atual.valor) : ""}" required /></div></label>
+      <div class="grid-2">
+        <label class="field"><span>Dia que vence</span><input name="dia" inputmode="numeric" maxlength="2" placeholder="Ex.: 10" value="${atual && atual.dia ? atual.dia : ""}" /></label>
+        <label class="field"><span>Paga com</span><select name="conta"><option value="">Nenhuma conta</option>${state.contas.map((c) => `<option value="${esc(c.id)}" ${atual && atual.contaId === c.id ? "selected" : ""}>${esc(c.nome)}</option>`).join("")}</select></label>
+      </div>
+      <p class="hint" style="margin-top:-4px">Com uma conta escolhida, ao marcar como pago o valor sai do saldo dela.</p>
       <fieldset class="field"><legend>Categoria</legend><div class="chips" id="fx-cats"></div></fieldset>
       <fieldset class="field"><legend>Ícone</legend><div class="chips ico-grid" id="fx-icos"></div>
         <p class="hint">Sem escolher, usa o ícone da categoria.</p></fieldset>
@@ -1056,9 +1106,12 @@
       const desc = f.desc.value.trim(), valor = parseMoney(f.valor.value);
       const falha = !desc ? "Dê um nome ao gasto fixo." : !(Number.isFinite(valor) && valor > 0) ? "Digite um valor maior que zero." : "";
       if (falha) { erro.textContent = falha; erro.hidden = false; Sfx.play("erro"); return; }
+      const dia = Number(f.dia.value), contaId = f.conta.value;
+      const extra = { ...(ico ? { ico } : {}), ...(dia >= 1 && dia <= 31 ? { dia: Math.round(dia) } : {}), ...(contaId ? { contaId } : {}) };
+      if (f.dia.value.trim() && !(dia >= 1 && dia <= 31)) { erro.textContent = "O dia precisa ser de 1 a 31."; erro.hidden = false; Sfx.play("erro"); return; }
       const dados = { desc, valor, cat };
-      if (atual) { Object.assign(atual, dados); if (ico) atual.ico = ico; else delete atual.ico; }
-      else state.fixos.push({ id: uid(), ...dados, ...(ico ? { ico } : {}) });
+      if (atual) { for (const x of ["ico", "dia", "contaId"]) delete atual[x]; Object.assign(atual, dados, extra); }
+      else state.fixos.push({ id: uid(), ...dados, ...extra });
       save(); Sfx.play("pop"); dlgF.close(); rerender(); toast(atual ? "Gasto fixo salvo" : `${desc} adicionado aos fixos`);
     });
     const rem = f.querySelector("[data-remover]");
