@@ -48,6 +48,7 @@
     download: '<path d="M12 4v11.5M7 11l5 4.5 5-4.5M4.5 15v3.5a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V15"/>',
     chat: '<path d="M20.5 12c0 4.1-3.8 7.5-8.5 7.5-1.3 0-2.6-.3-3.7-.8L3.5 20l1.4-3.9C4 14.9 3.5 13.5 3.5 12c0-4.1 3.8-7.5 8.5-7.5s8.5 3.4 8.5 7.5z"/>',
     send: '<path d="M4.5 12h13M12.5 6l6 6-6 6"/>',
+    chevron: '<path d="m9 6 6 6-6 6"/>',
     check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
     laptop: '<rect x="4.5" y="5" width="15" height="10.5" rx="1.5"/><path d="M2.5 19h19"/>',
     chart: '<path d="M4 20V4M4 20h16M8.5 16v-4M12.5 16V9M16.5 16v-6"/>',
@@ -174,7 +175,7 @@
     CATS = categorias;
     const gastos = (Array.isArray(d.gastos) ? d.gastos : [])
       .filter((g) => g && isISO(g.data) && Number.isFinite(Number(g.valor)))
-      .map((g) => ({ id: txt(g.id || uid(), 40), data: g.data, desc: txt(g.desc), cat: catById(g.cat).id, valor: Math.max(0, Number(g.valor)), ...(g.contaId ? { contaId: txt(g.contaId, 40) } : {}), ...(g.apagarId ? { apagarId: txt(g.apagarId, 40) } : {}), ...(g.ext ? { ext: txt(g.ext, 80) } : {}) }));
+      .map((g) => ({ id: txt(g.id || uid(), 40), data: g.data, desc: txt(g.desc), cat: catById(g.cat).id, valor: Math.max(0, Number(g.valor)), ...(g.contaId ? { contaId: txt(g.contaId, 40) } : {}), ...(g.apagarId ? { apagarId: txt(g.apagarId, 40) } : {}), ...(g.ext ? { ext: txt(g.ext, 80) } : {}), ...(g.semMes ? { semMes: true } : {}) }));
     const rendas = (Array.isArray(d.rendas) ? d.rendas : [])
       .filter((r) => r && isISO(r.data) && Number.isFinite(Number(r.valor)))
       .map((r) => ({ id: txt(r.id || uid(), 40), data: r.data, desc: txt(r.desc), valor: Math.max(0, Number(r.valor)), destino: DESTINOS[r.destino] ? r.destino : "moto",
@@ -246,6 +247,8 @@
   const soma = (arr) => arr.reduce((t, g) => t + g.valor, 0);
   const fixosTotal = () => soma(state.fixos);
   const gastosDoMes = (i) => state.gastos.filter((g) => g.data.startsWith(monthPrefix(i)));
+  /** Gastos que descontam do mês (os pagos com dinheiro de antes ficam de fora) */
+  const gastosQueContam = (i) => gastosDoMes(i).filter((g) => !g.semMes);
   const rendasDoMes = (i, destino) => state.rendas.filter((r) => r.data.startsWith(monthPrefix(i)) && (!destino || r.destino === destino));
   const rendasMotoAntes = () => soma(state.rendas.filter((r) => r.destino === "moto" && r.data < INICIO));
   const rendasMotoTotal = () => soma(state.rendas.filter((r) => r.destino === "moto"));
@@ -307,7 +310,7 @@
   /** Resumo de um mês: quanto entrou, saiu e sobrou */
   function resumoMes(plan, i) {
     const m = plan[i];
-    const variaveis = soma(gastosDoMes(i)); // inclui as contas já pagas
+    const variaveis = soma(gastosQueContam(i)); // inclui as contas já pagas
     const fixos = fixosTotal();
     const rendaLivre = soma(rendasDoMes(i, "livre"));
     const rendaMoto = soma(rendasDoMes(i, "moto"));
@@ -323,7 +326,7 @@
     const r = resumoMes(plan, iRef);
     // O limite da semana é para o dia a dia: tira as contas do mês (pagas ou não)
     const limite = Math.max(0, ((r.limite - r.contasMes) * 7) / daysInMonth(iRef));
-    const gasto = soma(state.gastos.filter((g) => !g.apagarId && g.data >= w.start && g.data <= w.end));
+    const gasto = soma(state.gastos.filter((g) => !g.apagarId && !g.semMes && g.data >= w.start && g.data <= w.end));
     return { ...w, limite, gasto, resta: limite - gasto };
   }
 
@@ -564,7 +567,7 @@
             <div class="k-value" data-count="${r.m.sobra + r.rendaLivre}">${brl(r.m.sobra + r.rendaLivre)}</div><div class="k-foot">${r.rendaLivre ? `inclui ${brl(r.rendaLivre)} de freela` : "Depois das contas e de guardar"}</div></section>
           <section class="card kpi"><div class="k-label"><span class="dot" style="background:#D8D1C4"></span>Gasto em ${curto(now)}</div>
             <div class="k-value" data-count="${r.gastoTotal}">${brl(r.gastoTotal)}</div><div class="k-foot">${r.fixos ? `${brl(r.fixos)} fixos + ${brl(r.variaveis)} do dia a dia` : plural(gastosDoMes(now).length, "lançamento", "lançamentos")}</div></section>
-          <section class="card kpi"><div class="k-label"><span class="dot" style="background:${r.disponivel < 0 ? "#F2555A" : "#FF6B2C"}"></span>Ainda disponível</div>
+          <section class="card kpi kpi-calc" data-calc="${now}" role="button" tabindex="0"><div class="k-label"><span class="dot" style="background:${r.disponivel < 0 ? "#F2555A" : "#FF6B2C"}"></span>Ainda disponível <u>ver cálculo</u></div>
             <div class="k-value ${r.disponivel < 0 ? "neg" : ""}" data-count="${r.disponivel}">${brl(r.disponivel)}</div><div class="k-foot">${r.disponivel < 0 ? "Passou do planejado" : r.aPagar ? `Já tirando ${brl(r.aPagar)} a pagar` : "Para gastar até o fim do mês"}</div>
             ${r.disponivel >= 1 ? `<button class="kpi-action" type="button" data-sobra="${now}">${ic("download", 14)} Guardar o que sobrou</button>` : r.sobraGuardada ? `<div class="k-foot pos">+${brl(r.sobraGuardada)} já foram para a moto</div>` : ""}</section>
           <section class="card kpi"><div class="k-label"><span class="dot" style="background:#7FB8A4"></span>Reserva da faculdade</div>
@@ -628,7 +631,7 @@
     }));
     view.querySelector("[data-add-renda]").addEventListener("click", () => openDialog("renda"));
     view.querySelectorAll("[data-conta-nova]").forEach((b) => b.addEventListener("click", () => openConta(null)));
-    view.querySelectorAll("[data-colocar]").forEach((b) => b.addEventListener("click", () => openDialog("renda", { destino: "reserva", origem: "outro" })));
+    view.querySelectorAll("[data-colocar]").forEach((b) => b.addEventListener("click", () => openDialog("renda", { destino: "livre", origem: "outro" })));
     const va = view.querySelector("[data-ver-apagar]");
     if (va) va.addEventListener("click", () => { aba = "apagar"; filtroMes = String(currentMonthIndex()); });
     bindApagar(renderPainel);
@@ -644,7 +647,7 @@
 
   /** Círculo dos gastos do mês: fatias por categoria, contas a pagar e o que ainda sobra */
   function gastosDoMesPorCat(i) {
-    return CATS.map((c) => ({ ...c, v: soma(gastosDoMes(i).filter((g) => g.cat === c.id)) + soma(state.fixos.filter((f) => f.cat === c.id)) }))
+    return CATS.map((c) => ({ ...c, v: soma(gastosQueContam(i).filter((g) => g.cat === c.id)) + soma(state.fixos.filter((f) => f.cat === c.id)) }))
       .filter((c) => c.v > 0).sort((a, b) => b.v - a.v);
   }
   function anelGastos(r, i) {
@@ -692,7 +695,7 @@
             : `<p class="muted" style="margin:6px 0 12px">Cadastre suas contas para ver quanto você tem no total.</p>`}
           <div class="saldo-sub">
             <span>Gasto em ${curto(now)} <b class="mono">${brl(r.gastoTotal)}</b></span>
-            <span>Ainda pode gastar <b class="mono ${r.disponivel < 0 ? "neg" : ""}">${brl(r.disponivel)}</b></span>
+            <button type="button" class="calc-link" data-calc="${now}">Ainda pode gastar <b class="mono ${r.disponivel < 0 ? "neg" : ""}">${brl(r.disponivel)}</b> <u>ver cálculo</u></button>
           </div>
         </div>
         ${anelGastos(r, now)}
@@ -882,7 +885,7 @@
       <section class="card summary" aria-label="Resumo">
         <div><small>Entrou</small><b class="mono pos">+${brl(entrou)}</b><span class="muted">entradas extras</span></div>
         <div><small>Saiu</small><b class="mono out">−${brl(saiu)}</b><span class="muted">${todos ? "lançamentos" : `inclui ${brl(fixosTotal())} fixos`}</span></div>
-        ${r ? `<div><small>Disponível</small><b class="mono ${r.disponivel < 0 ? "neg" : ""}">${brl(r.disponivel)}</b><span class="muted">até o fim do mês</span></div>` : ""}
+        ${r ? `<div data-calc="${i}" role="button" tabindex="0" class="calc-cell"><small>Disponível <u>cálculo</u></small><b class="mono ${r.disponivel < 0 ? "neg" : ""}">${brl(r.disponivel)}</b><span class="muted">até o fim do mês</span></div>` : ""}
       </section>
 
       <div class="seg" role="tablist" aria-label="Mostrar">
@@ -1307,6 +1310,104 @@
     }));
   }
 
+  /* ---------- "Ainda pode gastar": o cálculo aberto, linha por linha ---------- */
+  const Calculo = (() => {
+    const dlgK = Object.assign(document.createElement("dialog"), { className: "sheet", id: "calc-dialog" });
+    document.body.appendChild(dlgK);
+    dlgK.addEventListener("click", (e) => { if (e.target === dlgK || e.target.closest("[data-close]")) dlgK.close(); });
+    const xis = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+    const norm = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9 ]/g, "").trim();
+    let mes = 0, aberto = "";
+    /** Coisas que costumam deixar o valor errado */
+    function alertas(i) {
+      const out = [], gs = gastosQueContam(i), bills = apagarDoMes(i);
+      for (const f of state.fixos) {
+        const n = norm(f.desc).split(" ")[0];
+        const b = n.length > 2 && bills.find((x) => norm(x.desc).includes(n));
+        const g = n.length > 2 && gs.find((x) => norm(x.desc).includes(n));
+        if (b) out.push(`“${esc(f.desc)}” está nos fixos e também em A pagar (“${esc(b.desc)}”). Está contando duas vezes: deixe só em um dos dois.`);
+        else if (g) out.push(`“${esc(f.desc)}” é fixo e também foi lançado como gasto (“${esc(g.desc)}”, ${brl(g.valor)}). O fixo já desconta sozinho: apague o lançado ou use o “Paguei” do fixo.`);
+      }
+      const vistos = new Map();
+      for (const g of gs) {
+        const k = `${g.data}|${g.valor}|${norm(g.desc).slice(0, 10)}`;
+        if (vistos.has(k)) out.push(`“${esc(g.desc)}” de ${brl(g.valor)} em ${fmtDate(g.data)} aparece duas vezes.`);
+        vistos.set(k, 1);
+      }
+      const fatura = gs.find((g) => /fatura/.test(norm(g.desc)));
+      const doCartao = gs.filter((g) => g.ext && !/fatura/.test(norm(g.desc)));
+      if (fatura && doCartao.length) out.push(`Tem pagamento de fatura (${brl(fatura.valor)}) e também compras importadas. Se essas compras são dessa fatura, elas contam duas vezes.`);
+      const reserva = rendasDoMes(i, "reserva");
+      if (reserva.length) out.push(`${brl(soma(reserva))} em entradas estão como “Reserva” e não aumentam o que você pode gastar. Se esse dinheiro é para usar, mude para “Livre” abaixo.`);
+      return out;
+    }
+    function html() {
+      const plan = buildPlan(state.settings), r = resumoMes(plan, mes), m = r.m, s = state.settings;
+      const linha = (rot, v, extra = "", cls = "") => `<li class="k-row ${cls}"><span>${rot}${extra ? `<small>${extra}</small>` : ""}</span><b class="mono">${v}</b></li>`;
+      const menos = (v) => (v ? "−" + brl(v) : brl(0)), mais = (v) => "+" + brl(v);
+      const grupo = (id, rot, v, sinal, itens, extra = "") => `<li class="k-grupo ${aberto === id ? "aberto" : ""}">
+          <button type="button" class="k-row k-toggle" data-abrir="${id}" ${itens ? "" : "disabled"}><span>${rot}${extra ? `<small>${extra}</small>` : ""}</span>
+          <b class="mono">${sinal === "-" ? menos(v) : mais(v)}</b>${itens ? `<i class="k-seta">${ic("chevron", 14)}</i>` : ""}</button>
+          ${aberto === id && itens ? `<ul class="k-itens">${itens}</ul>` : ""}</li>`;
+      const gs = gastosDoMes(mes).sort((a, b) => b.data.localeCompare(a.data));
+      const contam = gs.filter((g) => !g.semMes), fora = gs.filter((g) => g.semMes);
+      const itemGasto = (g) => `<li><span><b>${esc(g.desc)}</b><small>${fmtDate(g.data)}${g.apagarId ? " · conta paga" : ""}${g.semMes ? " · dinheiro de antes, não desconta" : ""}</small></span>
+        <span class="mono ${g.semMes ? "risc" : ""}">${brl(g.valor)}</span>
+        <button type="button" class="btn btn-sm" data-semmes="${esc(g.id)}">${g.semMes ? "Descontar" : "Dinheiro de antes"}</button></li>`;
+      const livres = rendasDoMes(mes, "livre"), reservas = rendasDoMes(mes, "reserva");
+      const itemRenda = (x) => `<li><span><b>${esc(x.desc)}</b><small>${fmtDate(x.data)} · ${x.destino === "livre" ? "livre" : "reserva, não conta"}</small></span>
+        <span class="mono">${brl(x.valor)}</span><button type="button" class="btn btn-sm" data-destino="${esc(x.id)}">${x.destino === "livre" ? "Pôr na reserva" : "Contar como livre"}</button></li>`;
+      const fixItens = state.fixos.map((f) => `<li><span><b>${esc(f.desc)}</b><small>${fixoPago(mes, f.id) ? "pago" : "ainda não pago"}</small></span><span class="mono">${brl(f.valor)}</span></li>`).join("");
+      const pend = pendentes(mes);
+      const als = alertas(mes);
+      return `<header class="sheet-head"><h2>Como chegamos nesse valor</h2><button type="button" class="icon-btn" data-close aria-label="Fechar">${xis}</button></header>
+        <p class="muted" style="margin:-6px 0 12px">${nomeMes(mes)} ${PER[mes].a}. Parte do que o salário do mês deixa livre e tira tudo o que já saiu ou ainda vai sair no mês.</p>
+        ${als.length ? `<div class="k-alertas"><b>${plural(als.length, "coisa pode estar errada", "coisas podem estar erradas")}</b><ul>${als.map((a) => `<li>${a}</li>`).join("")}</ul></div>` : ""}
+        <ul class="k-conta">
+          ${linha("Salário", mais(s.salario))}
+          ${m.notebook ? linha(`Parcela ${m.nbN}/${s.notebookTotal} do notebook`, menos(m.notebook)) : ""}
+          ${m.reserva ? linha("Reserva da matrícula", menos(m.reserva), "1/6 da matrícula, guardado todo mês") : ""}
+          ${m.doSalario ? linha("Matrícula", menos(m.matricula)) : ""}
+          ${m.moto ? linha("Guardar para a moto", menos(m.moto), "meta do mês") : ""}
+          ${linha("Sobra do salário", brl(m.sobra), "", "k-sub")}
+          ${grupo("rendas", "Entradas livres", r.rendaLivre, "+", [...livres, ...reservas].map(itemRenda).join(""), reservas.length ? `${brl(soma(reservas))} na reserva não contam` : "freela, 13º, presente…")}
+          ${grupo("fixos", "Gastos fixos", r.fixos, "-", fixItens, "contam o mês todo, pagos ou não")}
+          ${linha("Pode gastar no mês", brl(r.limite), "", "k-sub")}
+          ${grupo("gastos", "Gastos lançados", r.variaveis, "-", gs.map(itemGasto).join(""), `${plural(contam.length, "lançamento", "lançamentos")}${fora.length ? ` · ${brl(soma(fora))} de dinheiro de antes fora da conta` : ""}`)}
+          ${grupo("apagar", "Contas a pagar ainda", r.aPagar, "-", pend.map((b) => `<li><span><b>${esc(b.desc)}</b><small>vence ${fmtDate(b.venc)}</small></span><span class="mono">${brl(b.valor)}</span></li>`).join(""))}
+          ${r.sobraGuardada ? linha("Sobra já guardada", menos(r.sobraGuardada)) : ""}
+          <li class="k-row k-total ${r.disponivel < 0 ? "neg" : ""}"><span>Ainda pode gastar</span><b class="mono">${brl(r.disponivel)}</b></li>
+        </ul>
+        <p class="hint">Gasto pago com dinheiro que já estava na conta antes do mês (dívida, fatura antiga)? Abra “Gastos lançados” e toque em “Dinheiro de antes”: ele continua no histórico, mas não desconta do mês.</p>`;
+    }
+    function pinta() {
+      dlgK.innerHTML = `<div class="sheet-body">${html()}</div>`;
+      dlgK.querySelectorAll("[data-abrir]").forEach((b) => b.addEventListener("click", () => { aberto = aberto === b.dataset.abrir ? "" : b.dataset.abrir; Sfx.play("tap"); pinta(); }));
+      dlgK.querySelectorAll("[data-semmes]").forEach((b) => b.addEventListener("click", () => {
+        const g = state.gastos.find((x) => x.id === b.dataset.semmes); if (!g) return;
+        if (g.semMes) delete g.semMes; else g.semMes = true;
+        save(); Sfx.play("pop"); pinta(); render();
+      }));
+      dlgK.querySelectorAll("[data-destino]").forEach((b) => b.addEventListener("click", () => {
+        const x = state.rendas.find((y) => y.id === b.dataset.destino); if (!x) return;
+        x.destino = x.destino === "livre" ? "reserva" : "livre";
+        save(); Sfx.play("pop"); pinta(); render();
+      }));
+    }
+    function abrir(i) { mes = Math.max(0, Math.min(N - 1, Number(i) || 0)); aberto = ""; pinta(); if (!dlgK.open) dlgK.showModal(); }
+    document.addEventListener("click", (e) => {
+      const alvo = e.target.closest("[data-calc]"); if (!alvo) return;
+      const outroBotao = e.target.closest("button, a");
+      if (outroBotao && outroBotao !== alvo && !outroBotao.hasAttribute("data-calc")) return;
+      Sfx.play("tap"); abrir(alvo.dataset.calc);
+    });
+    document.addEventListener("keydown", (e) => {
+      const alvo = e.target.closest && e.target.closest("[data-calc]");
+      if (alvo && alvo === e.target && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); abrir(alvo.dataset.calc); }
+    });
+    return { abrir };
+  })();
+
   /* ---------- Detalhe dos gráficos em círculo: gastos por categoria ---------- */
   const Detalhe = (() => {
     const dlgD = Object.assign(document.createElement("dialog"), { className: "sheet", id: "detalhe-dialog" });
@@ -1616,6 +1717,7 @@
     dlg.querySelector("#destino-field").hidden = t !== "renda";
     dlg.querySelector("#origem-field").hidden = t !== "renda";
     dlg.querySelector("#rec-field").hidden = t !== "apagar";
+    dlg.querySelector("#antes-field").hidden = t !== "gasto";
     if (t === "apagar" && catSel === catValida("transporte")) { catSel = catValida("contas"); press("cat", catSel); }
     if (t !== "apagar" && catSel === "contas") { catSel = catValida("transporte"); press("cat", catSel); }
   }
@@ -1664,7 +1766,7 @@
     }
     const antes = totalGuardado();
     const extra = contaId ? { contaId } : {};
-    if (tipo === "gasto") state.gastos.push({ id: uid(), data, desc, cat: catSel, valor, ...extra });
+    if (tipo === "gasto") state.gastos.push({ id: uid(), data, desc, cat: catSel, valor, ...extra, ...(gForm.semMes.checked ? { semMes: true } : {}) });
     else state.rendas.push({ id: uid(), data, desc, valor, destino, origem, ...extra });
     if (contaId) moverSaldo(contaId, tipo === "gasto" ? -valor : valor);
     save(); dlg.close();
@@ -1697,7 +1799,7 @@
     cDlg.querySelector("#conta-del").hidden = !c;
     const colocar = cDlg.querySelector("#conta-colocar");
     colocar.hidden = !c;
-    colocar.onclick = () => { cDlg.close(); openDialog("renda", { destino: "reserva", origem: "outro", contaId: c.id }); };
+    colocar.onclick = () => { cDlg.close(); openDialog("renda", { destino: "livre", origem: "outro", contaId: c.id }); };
     cDlg.querySelector("#conta-hint").textContent = c ? `Atualizado ${haQuanto(c.atualizado)}. Ajuste o saldo para ficar igual ao do app do banco.` : "Coloque o saldo que aparece hoje no app do banco ou o dinheiro que tem na carteira.";
     document.getElementById("conta-error").hidden = true;
     cDlg.querySelector("#conta-ler").onclick = async () => {
