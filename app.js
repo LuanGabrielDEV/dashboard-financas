@@ -93,7 +93,7 @@
       salario: 1411, notebook: 375, notebookTotal: 12, notebookAntes: 0,
       matricula: 722, matriculaMeses: [6],
       motoMes: 400, meta: 4500, inicial: 0,
-      diaSalario: 5, diaNotebook: 10, diaMatricula: 10, nbInicio: 1, motoInicio: 1,
+      diaSalario: 5, diaNotebook: 10, diaMatricula: 10, nbInicio: 1, motoInicio: 1, reservaInicio: 1, motoForaDasContas: 0,
     },
     sim: { modelo: "crosser", preco: 14000, entrada: null, juros: 2.5, prazo: 48, gasolina: 80, ipva: 240, seguro: 0, manutencao: 50 },
     prefs: { som: true, iaToken: "" },
@@ -135,6 +135,8 @@
     for (const k of ["diaSalario", "diaNotebook", "diaMatricula"]) s[k] = Math.min(28, Math.max(1, Math.round(s[k])));
     s.nbInicio = s.nbInicio === 0 ? 0 : 1; // 1ª parcela do plano: dez/2026 (0) ou jan/2027 (1)
     s.motoInicio = Math.min(N - 1, Math.max(0, Math.round(s.motoInicio))); // mês em que começa a guardar (padrão: jan/2027)
+    s.reservaInicio = ds.reservaInicio == null ? 1 : Math.min(N - 1, Math.max(0, Math.round(s.reservaInicio))); // reserva da matrícula começa em jan/2027
+    s.motoForaDasContas = s.motoForaDasContas ? 1 : 0;
     s.matriculaMeses = Array.isArray(ds.matriculaMeses)
       ? [...new Set(ds.matriculaMeses.map(Number).filter((m) => m >= 0 && m < 12))].sort((a, b) => a - b)
       : [...DEFAULTS.settings.matriculaMeses];
@@ -267,13 +269,14 @@
   function buildPlan(s) {
     // Matrícula a cada 6 meses: guarda 1/6 do valor todo mês na reserva da faculdade
     const reservaMes = s.matriculaMeses.length && s.matricula > 0 ? Math.ceil(s.matricula / 6) : 0;
+    const iniRes = s.reservaInicio ?? 0;
     let saldo = 0, motoPlan = s.inicial;
     return PER.map((p, i) => {
       const nome = MESES[p.m] + (p.a !== ANO ? ` ${p.a}` : "");
       const notebook = nbNumero(s, i) != null ? s.notebook : 0;
       const temMatricula = s.matriculaMeses.includes(p.m);
       const doSalario = temMatricula && i === 0; // no primeiro mês ainda não há reserva
-      const reserva = doSalario ? 0 : reservaMes;
+      const reserva = doSalario || i < iniRes ? 0 : reservaMes;
       const matricula = temMatricula ? s.matricula : 0;
       const moto = i >= s.motoInicio ? s.motoMes : 0; // antes do mês de início, não guarda para a moto
       const sobra = s.salario - notebook - reserva - moto - (doSalario ? matricula : 0);
@@ -317,8 +320,31 @@
     const aPagar = soma(pendentes(i));
     const contasMes = soma(apagarDoMes(i)); // pagas + a pagar
     const limite = m.sobra + rendaLivre - fixos; // o que pode ir para gastos do mês
-    return { m, variaveis, fixos, rendaLivre, rendaMoto, aPagar, contasMes, limite,
-      sobraGuardada: sobraGuardada(i), disponivel: limite - variaveis - aPagar - sobraGuardada(i), gastoTotal: variaveis + fixos };
+    const disponivelPlano = limite - variaveis - aPagar - sobraGuardada(i);
+    const base = { m, variaveis, fixos, rendaLivre, rendaMoto, aPagar, contasMes, limite,
+      sobraGuardada: sobraGuardada(i), disponivelPlano, disponivel: disponivelPlano, gastoTotal: variaveis + fixos };
+    const real = calculoPeloSaldo(plan, i);
+    return real ? { ...base, real, disponivel: real.disponivel } : base;
+  }
+  /**
+   * Mês atual com contas cadastradas: parte do dinheiro que existe de verdade.
+   * Saldo das contas (+ salário que ainda vai cair) − o que ainda falta pagar no mês − o que precisa ficar guardado.
+   */
+  function calculoPeloSaldo(plan, i) {
+    if (!state.contas.length || i !== currentMonthIndex() || isPreYear() || depoisDoPlano()) return null;
+    const s = state.settings, m = plan[i], hoje = todayISO();
+    const fimMes = `${monthPrefix(i)}-31`;
+    const salarioVem = Number(hoje.slice(8, 10)) < s.diaSalario ? s.salario : 0;
+    const contasAbertas = state.apagar.filter((b) => !b.pagoEm && b.venc <= fimMes);
+    const fixosAbertos = state.fixos.filter((f) => !fixoPago(i, f.id));
+    const nbAberto = m.notebook && !nbPago(i) ? m.notebook : 0;
+    const matAberta = m.matricula && hoje <= diaDoMes(i, s.diaMatricula) ? m.matricula : 0;
+    const reserva = Math.max(0, m.saldoReserva + (matAberta && !m.doSalario ? m.matricula : 0)); // reserva da matrícula que já deveria estar guardada
+    const motoGuardada = s.motoForaDasContas ? 0 : totalGuardado();
+    const motoFalta = Math.max(0, m.moto - (realMoto(i) ?? 0));
+    const saldo = saldoTotal();
+    const disponivel = saldo + salarioVem - soma(contasAbertas) - soma(fixosAbertos) - nbAberto - matAberta - reserva - motoGuardada - motoFalta;
+    return { saldo, salarioVem, contasAbertas, fixosAbertos, nbAberto, matAberta, reserva, motoGuardada, motoFalta, disponivel };
   }
   function semanaAtual(plan) {
     const w = weekRange();
@@ -683,9 +709,8 @@
   function saldoCard(r, now) {
     const tem = state.contas.length > 0;
     const total = saldoTotal();
-    const folga = total - Math.max(0, r.disponivel);
     const status = !tem ? null : total < 0 ? { cls: "bad", txt: "Saldo negativo" }
-      : folga < 0 ? { cls: "warn", txt: "Abaixo do planejado" } : { cls: "ok", txt: "Cobre o mês" };
+      : r.disponivel < 0 ? { cls: "warn", txt: "Não cobre o mês" } : { cls: "ok", txt: "Cobre o mês" };
     const posit = state.contas.filter((c) => c.saldo > 0).reduce((t, c) => t + c.saldo, 0) || 1;
     return `<section class="card saldo saldo-top" aria-labelledby="h-saldo">
       <div class="saldo-main">
@@ -1360,9 +1385,27 @@
       const fixItens = state.fixos.map((f) => `<li><span><b>${esc(f.desc)}</b><small>${fixoPago(mes, f.id) ? "pago" : "ainda não pago"}</small></span><span class="mono">${brl(f.valor)}</span></li>`).join("");
       const pend = pendentes(mes);
       const als = alertas(mes);
-      return `<header class="sheet-head"><h2>Como chegamos nesse valor</h2><button type="button" class="icon-btn" data-close aria-label="Fechar">${xis}</button></header>
-        <p class="muted" style="margin:-6px 0 12px">${nomeMes(mes)} ${PER[mes].a}. Parte do que o salário do mês deixa livre e tira tudo o que já saiu ou ainda vai sair no mês.</p>
-        ${als.length ? `<div class="k-alertas"><b>${plural(als.length, "coisa pode estar errada", "coisas podem estar erradas")}</b><ul>${als.map((a) => `<li>${a}</li>`).join("")}</ul></div>` : ""}
+      const q = r.real;
+      const cabeca = `<header class="sheet-head"><h2>Como chegamos nesse valor</h2><button type="button" class="icon-btn" data-close aria-label="Fechar">${xis}</button></header>
+        ${als.length ? `<div class="k-alertas"><b>${plural(als.length, "coisa pode estar errada", "coisas podem estar erradas")}</b><ul>${als.map((a) => `<li>${a}</li>`).join("")}</ul></div>` : ""}`;
+      const pelaConta = q ? `<p class="muted" style="margin:-6px 0 12px">Parte do dinheiro que você tem hoje nas contas e tira o que ainda falta pagar em ${nomeMes(mes).toLowerCase()} e o que precisa ficar guardado.</p>
+        <ul class="k-conta">
+          ${grupo("contas", "Saldo nas contas", q.saldo, "+", state.contas.map((c) => `<li><span><b>${esc(c.nome)}</b><small>atualizado ${haQuanto(c.atualizado)}</small></span><span class="mono">${brl(c.saldo)}</span></li>`).join(""), "confira se está atualizado")}
+          ${q.salarioVem ? linha("Salário que ainda vai cair", mais(q.salarioVem), `dia ${s.diaSalario}`) : ""}
+          ${grupo("rabertas", "Contas a pagar", soma(q.contasAbertas), "-", q.contasAbertas.map((b) => `<li><span><b>${esc(b.desc)}</b><small>${b.venc < todayISO() ? "venceu" : "vence"} ${fmtDate(b.venc)}</small></span><span class="mono">${brl(b.valor)}</span></li>`).join(""), q.contasAbertas.length ? "ainda não pagas" : "nada em aberto")}
+          ${grupo("fabertos", "Fixos ainda não pagos", soma(q.fixosAbertos), "-", q.fixosAbertos.map((f) => `<li><span><b>${esc(f.desc)}</b><small>marque “Paguei” quando pagar</small></span><span class="mono">${brl(f.valor)}</span></li>`).join(""), q.fixosAbertos.length ? plural(q.fixosAbertos.length, "fixo", "fixos") : "todos pagos")}
+          ${q.nbAberto ? linha(`Parcela ${m.nbN}/${s.notebookTotal} do notebook`, menos(q.nbAberto), "ainda não marcada como paga") : ""}
+          ${q.matAberta ? linha("Matrícula da faculdade", menos(q.matAberta), `vence dia ${s.diaMatricula}`) : ""}
+          ${q.reserva ? linha("Reserva da matrícula", menos(q.reserva), "fica guardada para a próxima matrícula") : ""}
+          ${q.motoFalta ? linha("Falta guardar para a moto este mês", menos(q.motoFalta), `meta de ${brl(m.moto)}`) : ""}
+          ${q.motoGuardada ? linha("Dinheiro da moto já guardado", menos(q.motoGuardada), `<button type="button" class="k-mini" data-moto-fora>Não está nessas contas</button>`) : ""}
+          ${!q.motoGuardada && s.motoForaDasContas && totalGuardado() ? linha("Dinheiro da moto", brl(0), `fora das contas · <button type="button" class="k-mini" data-moto-fora>Está nessas contas</button>`) : ""}
+          <li class="k-row k-total ${q.disponivel < 0 ? "neg" : ""}"><span>Ainda pode gastar</span><b class="mono">${brl(q.disponivel)}</b></li>
+        </ul>
+        <p class="hint">Se o valor parecer errado, a causa mais comum é saldo desatualizado ou conta já paga sem o “Paguei”.</p>
+        <details class="k-plano"><summary>Pelo planejamento do salário: <b class="mono ${r.disponivelPlano < 0 ? "neg" : ""}">${brl(r.disponivelPlano)}</b></summary>
+          <p class="muted">Esse outro jeito não olha o saldo: parte do salário do mês e tira tudo o que foi lançado no mês, mesmo o que saiu de dinheiro de antes.</p>` : `<p class="muted" style="margin:-6px 0 12px">${nomeMes(mes)} ${PER[mes].a}. Parte do que o salário do mês deixa livre e tira tudo o que já saiu ou ainda vai sair no mês.</p>`;
+      return `${cabeca}${pelaConta}
         <ul class="k-conta">
           ${linha("Salário", mais(s.salario))}
           ${m.notebook ? linha(`Parcela ${m.nbN}/${s.notebookTotal} do notebook`, menos(m.notebook)) : ""}
@@ -1376,13 +1419,20 @@
           ${grupo("gastos", "Gastos lançados", r.variaveis, "-", gs.map(itemGasto).join(""), `${plural(contam.length, "lançamento", "lançamentos")}${fora.length ? ` · ${brl(soma(fora))} de dinheiro de antes fora da conta` : ""}`)}
           ${grupo("apagar", "Contas a pagar ainda", r.aPagar, "-", pend.map((b) => `<li><span><b>${esc(b.desc)}</b><small>vence ${fmtDate(b.venc)}</small></span><span class="mono">${brl(b.valor)}</span></li>`).join(""))}
           ${r.sobraGuardada ? linha("Sobra já guardada", menos(r.sobraGuardada)) : ""}
-          <li class="k-row k-total ${r.disponivel < 0 ? "neg" : ""}"><span>Ainda pode gastar</span><b class="mono">${brl(r.disponivel)}</b></li>
+          <li class="k-row k-total ${r.disponivelPlano < 0 ? "neg" : ""}"><span>${q ? "Sobra pelo planejamento" : "Ainda pode gastar"}</span><b class="mono">${brl(r.disponivelPlano)}</b></li>
         </ul>
-        <p class="hint">Gasto pago com dinheiro que já estava na conta antes do mês (dívida, fatura antiga)? Abra “Gastos lançados” e toque em “Dinheiro de antes”: ele continua no histórico, mas não desconta do mês.</p>`;
+        <p class="hint">Gasto pago com dinheiro que já estava na conta antes do mês (dívida, fatura antiga)? Abra “Gastos lançados” e toque em “Dinheiro de antes”: ele continua no histórico, mas não desconta do mês.</p>
+        ${q ? "</details>" : ""}`;
     }
     function pinta() {
       dlgK.innerHTML = `<div class="sheet-body">${html()}</div>`;
-      dlgK.querySelectorAll("[data-abrir]").forEach((b) => b.addEventListener("click", () => { aberto = aberto === b.dataset.abrir ? "" : b.dataset.abrir; Sfx.play("tap"); pinta(); }));
+      dlgK.querySelectorAll("[data-abrir]").forEach((b) => b.addEventListener("click", () => {
+        aberto = aberto === b.dataset.abrir ? "" : b.dataset.abrir; Sfx.play("tap");
+        const plano = dlgK.querySelector(".k-plano"), estava = plano && plano.open; pinta();
+        if (estava) dlgK.querySelector(".k-plano").open = true;
+      }));
+      const mf = dlgK.querySelector("[data-moto-fora]");
+      if (mf) mf.addEventListener("click", () => { state.settings.motoForaDasContas = state.settings.motoForaDasContas ? 0 : 1; save(); Sfx.play("pop"); pinta(); render(); });
       dlgK.querySelectorAll("[data-semmes]").forEach((b) => b.addEventListener("click", () => {
         const g = state.gastos.find((x) => x.id === b.dataset.semmes); if (!g) return;
         if (g.semMes) delete g.semMes; else g.semMes = true;
@@ -1562,6 +1612,8 @@
             <label class="field"><span>1ª parcela do notebook no plano</span>
               <select name="nbInicio"><option value="0" ${s.nbInicio === 0 ? "selected" : ""}>Dezembro/2026</option><option value="1" ${s.nbInicio === 1 ? "selected" : ""}>Janeiro/2027</option></select></label>
             ${money("matricula", "Matrícula da faculdade")}
+            <label class="field"><span>Começar a reserva em</span>
+              <select name="reservaInicio">${PER.map((p, k) => `<option value="${k}" ${s.reservaInicio === k ? "selected" : ""}>${nomeMesAno(k)}</option>`).join("")}</select></label>
           </div>
           <fieldset class="field"><legend>Meses da matrícula</legend>
             <div class="chips">${MES_CURTO.map((n, k) => `<button type="button" class="chip" data-mm="${k}" aria-pressed="${s.matriculaMeses.includes(k)}">${n}</button>`).join("")}</div>
@@ -1653,6 +1705,7 @@
       if (!Number.isInteger(antes) || antes < 0 || antes > tot) return fail("Parcelas já pagas: de 0 até o total de parcelas.");
       next.notebookTotal = tot; next.notebookAntes = antes; next.nbInicio = fd.get("nbInicio") === "0" ? 0 : 1;
       next.motoInicio = Math.min(N - 1, Math.max(0, Number(fd.get("motoInicio")) || 0));
+      next.reservaInicio = Math.min(N - 1, Math.max(0, Number(fd.get("reservaInicio")) || 0));
       for (const k of ["diaSalario", "diaNotebook", "diaMatricula"]) {
         const v = Number(fd.get(k));
         if (!Number.isInteger(v) || v < 1 || v > 28) return fail("Os dias precisam ser de 1 a 28.");
