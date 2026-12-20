@@ -2308,8 +2308,8 @@
     return catValida(adivinhaPadrao(t), "outros");
   }
   function adivinhaPadrao(t) {
-    if (/uber|99|[oô]nibus|passagem|gasolina|posto|combust|metr[oô]|estacion/.test(t)) return "transporte";
-    if (/ifood|restaurante|lanche|lanchonete|mercado|padaria|a[cç]a[ií]|pizza|burger|bar\b|supermerc|food/.test(t)) return "alimentacao";
+    if (/ifood|99 ?food|restaurante|lanche|lanchonete|mercadinho|supermercado|\bmercado\b|atacad|atacarejo|hortifruti|padaria|a[cç]a[ií]|pizza|burger|hambur|\bbar\b|subway|salgad|dog[aã]o|espresso|expresso|cafeteria|food/.test(t)) return "alimentacao";
+    if (/uber|\b99\b|[oô]nibus|passagem|gasolina|posto|combust|metr[oô]|estacion/.test(t)) return "transporte";
     if (/claro|vivo|\btim\b|\boi\b|internet|recarga|telefone/.test(t)) return "celular";
     if (/faculdade|mensalidade|matr[ií]cula|curso|livro|xerox/.test(t)) return "faculdade";
     if (/netflix|spotify|cinema|show|ingresso|jogo|steam|prime|disney/.test(t)) return "lazer";
@@ -2403,14 +2403,72 @@
       if (valor < 0) return { tipo: "renda", ok: false, nota: /pagamento/.test(d) ? "pagamento da fatura (não é compra)" : "estorno/crédito no cartão" };
       return { tipo: "gasto", ok: true };
     }
-    if (/pagamento de fatura|pagamento da fatura|pgto fatura/.test(d)) return { tipo: "gasto", ok: false, nota: "pagamento de fatura: desmarcado para não contar as compras duas vezes", categoria: "contas" };
-    if (/aplica[cç][aã]o rdb|dinheiro guardado|guardado na caixinha|caixinha|cofrinho|aplica[cç][aã]o/.test(d) && valor < 0) return { tipo: "guardado", ok: true, nota: "dinheiro guardado" };
-    if (/resgate rdb|resgate|dinheiro resgatado/.test(d)) return { tipo: "renda", ok: false, nota: "resgate de dinheiro guardado (não é renda nova)" };
+    if (/pagamento de fatura|pagamento da fatura|pgto fatura/.test(d)) return { tipo: "gasto", ok: true, nota: "fatura do cartão (desmarque se também importar as compras do cartão)", categoria: "contas" };
+    if (/aplica[cç][aã]o rdb|dinheiro guardado|guardado na caixinha|caixinha|cofrinho|aplica[cç][aã]o/.test(d) && valor < 0) return { tipo: "guardado", ok: false, nota: "foi para a caixinha: não é gasto. Marque só se esse dinheiro for da moto" };
+    if (/resgate rdb|resgate|dinheiro resgatado/.test(d)) return { tipo: "renda", ok: false, nota: "voltou da caixinha: não é dinheiro novo" };
     return valor < 0 ? { tipo: "gasto", ok: true } : { tipo: "renda", ok: true };
   }
   function limpaDescExtrato(d) {
+    d = d.replace(/\s+/g, " ").trim();
+    const pix = d.match(/^Transfer[êe]ncia (recebida|enviada)(?: pelo Pix)?(?: via Open Banking)? - ([^-]+?)(?: - |$)/i);
+    if (pix) {
+      let nome = pix[2].trim();
+      if (/^PIX Marketplace$/i.test(nome)) return "Compra online via Pix";
+      if (nome === nome.toUpperCase()) nome = nome.toLowerCase().replace(/(^|\s)\S/g, (x) => x.toUpperCase()).replace(/ (De|Da|Do|Dos|Das|E) /g, (x) => x.toLowerCase());
+      nome = nome.replace(/ (Ltda|S\.?A|Instituicao de Pagamento|Pagamentos)\b.*$/i, "").trim();
+      return `Pix ${/recebida/i.test(pix[1]) ? "de" : "para"} ${nome}`.slice(0, 60);
+    }
+    const est = d.match(/^Estorno - (.*)$/i);
+    if (est) return ("Estorno: " + limpaDescExtrato(est[1])).slice(0, 60);
+    if (/^D[ée]bito autom[áa]tico - /i.test(d)) return d.replace(/^D[ée]bito autom[áa]tico - /i, "").replace(/\s*\(.*\)\s*$/, "").trim().slice(0, 60);
     return d.replace(/\s+/g, " ").replace(/^(Compra no d[ée]bito( via NuPay)?|Transfer[êe]ncia (recebida|enviada)( pelo Pix)?) - /i, "").replace(/ - \d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}/g, "").replace(/ - \d{3}\.\d{3}\.\d{3}-\d{2}|•••\.\d{3}\.\d{3}-••|\*{3}\.\d{3}\.\d{3}-\*{2}/g, "")
       .replace(/ - (NU PAGAMENTOS|BCO|BANCO|ITAÚ|CAIXA)[^-]*/gi, "").replace(/Agência: ?\d+ Conta: ?[\d-]+/gi, "").trim().slice(0, 60);
+  }
+  const semAcento = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  /** Regras com o extrato inteiro em mãos */
+  function refinarExtrato(itens) {
+    const nomeDe = (b) => { const m = String(b).match(/^Transfer[êe]ncia (?:recebida|enviada)(?: pelo Pix)?(?: via Open Banking)? - ([^-]+?) - /i); return m ? semAcento(m[1]).trim() : ""; };
+    // 1) Estorno anula a compra: os dois ficam de fora
+    for (const e of itens.filter((i) => /^estorno/i.test(i.bruto) && i.sinal > 0)) {
+      const alvo = semAcento(e.bruto.replace(/^Estorno - /i, ""));
+      const c = itens.find((i) => i !== e && !i.estornado && i.sinal < 0 && Math.abs(i.valor - e.valor) < 0.01 && semAcento(i.bruto) === alvo && i.data <= e.data);
+      e.ok = false; e.tipo = "renda"; e.nota = "estorno: a compra foi devolvida";
+      if (c) { c.ok = false; c.estornado = true; c.nota = "compra estornada (o dinheiro voltou)"; }
+    }
+    // 2) Transferência entre as suas contas: o seu nome é o que mais aparece recebendo
+    const conta = {};
+    for (const i of itens) if (i.sinal > 0) { const n = nomeDe(i.bruto); if (n.split(" ").length >= 3) conta[n] = (conta[n] || 0) + 1; }
+    const meuNome = semAcento(state.prefs.nome || "").trim() || Object.entries(conta).filter(([, q]) => q >= 3).sort((a, b) => b[1] - a[1]).map(([n]) => n)[0] || "";
+    const sal = state.settings.salario;
+    for (const i of itens) {
+      if (!meuNome || nomeDe(i.bruto) !== meuNome) continue;
+      if (i.sinal > 0 && sal && Math.abs(i.valor - sal) <= sal * 0.05) {
+        i.ok = false; i.tipo = "renda"; i.nota = "salário: já conta no plano, não precisa importar"; i.descricao = "Salário";
+      } else {
+        i.ok = false; i.tipo = i.sinal > 0 ? "renda" : "gasto";
+        i.nota = i.sinal > 0 ? "veio de outra conta sua: não é dinheiro novo (marque se for 13º ou renda)" : "foi para outra conta sua: não é gasto";
+        i.descricao = i.sinal > 0 ? "Transferência da sua outra conta" : "Transferência para sua outra conta";
+      }
+    }
+    // 3) Conta de telefone/assinatura que já é gasto fixo: marca o fixo como pago em vez de lançar de novo
+    for (const i of itens.filter((x) => x.ok && x.sinal < 0)) {
+      const t = semAcento(i.bruto + " " + i.descricao);
+      const f = state.fixos.find((fx) => {
+        const n = semAcento(fx.desc).split(" ")[0];
+        return (n.length > 2 && t.includes(n)) || (fx.cat === "celular" && /\b(vivo|claro|tim|oi)\b/.test(t));
+      });
+      const k = indiceDaData(i.data);
+      if (f && k >= 0 && !fixoPago(k, f.id)) { i.fixo = f.id; i.nota = `é o fixo “${f.desc}”: vou marcá-lo como pago em vez de lançar de novo`; i.categoria = f.cat; }
+    }
+    // 4) Já lançado à mão: mesmo valor em até 1 dia
+    const dia = (d) => Date.parse(d + "T12:00:00");
+    for (const i of itens.filter((x) => x.ok)) {
+      const lista = i.sinal < 0 ? state.gastos : state.rendas;
+      const igual = lista.find((g) => !g.ext && Math.abs(g.valor - i.valor) < 0.01 && Math.abs(dia(g.data) - dia(i.data)) <= 864e5);
+      if (igual) { i.ok = false; i.nota = `parece já lançado: “${igual.desc}” em ${fmtDate(igual.data)}`; }
+    }
+    // Pix de empresas conhecidas
+    for (const i of itens) if (/MERCADO PAGO INSTITUICAO/i.test(i.bruto) && i.sinal < 0) { i.descricao = "Mercado Pago (fatura/boleto)"; i.categoria = catValida("contas", "outros"); }
   }
   /** Lê OFX ou CSV e devolve itens no mesmo formato da importação de imagem */
   function interpretarExtrato(txt, nome) {
@@ -2425,7 +2483,7 @@
         if (cartao) valor = -valor; // no OFX do cartão a compra vem negativa: vira gasto positivo
         const desc = limpaDescExtrato(tag("MEMO") || tag("NAME") || "Lançamento");
         const c = classificar(desc, cartao ? -valor : valor, false);
-        itens.push({ ...c, descricao: desc, valor: Math.abs(valor), data: dataBR(tag("DTPOSTED")) || todayISO(), categoria: c.categoria || adivinhaCat(desc.toLowerCase()), ext: tag("FITID") || "" });
+        itens.push({ ...c, descricao: desc, bruto: tag("MEMO") || tag("NAME") || "", sinal: Math.sign(cartao ? -valor : valor), valor: Math.abs(valor), data: dataBR(tag("DTPOSTED")) || todayISO(), categoria: c.categoria || adivinhaCat(desc.toLowerCase()), ext: tag("FITID") || "" });
       }
       const bal = txt.match(/<LEDGERBAL>[\s\S]*?<BALAMT>([^<\r\n]+)/i);
       if (bal && !cartao) saldo = numBR(bal[1]);
@@ -2442,11 +2500,12 @@
         const valorBruto = numBR(r[iValor]); if (!Number.isFinite(valorBruto) || !valorBruto) continue;
         const desc = limpaDescExtrato((iDesc >= 0 ? r[iDesc] : "") || "Lançamento");
         const c = classificar(desc, valorBruto, cartao);
-        itens.push({ ...c, descricao: desc, valor: Math.abs(valorBruto), data: dataBR(r[iData]) || todayISO(), categoria: c.categoria || adivinhaCat(desc.toLowerCase()),
+        itens.push({ ...c, descricao: desc, bruto: (iDesc >= 0 ? r[iDesc] : "") || "", sinal: Math.sign(cartao ? -valorBruto : valorBruto), valor: Math.abs(valorBruto), data: dataBR(r[iData]) || todayISO(), categoria: c.categoria || adivinhaCat(desc.toLowerCase()),
           ext: iId >= 0 && r[iId] ? r[iId].trim() : "" });
       }
       banco = /nubank|nu_/i.test(nome) ? "Nubank" : "";
     }
+    refinarExtrato(itens);
     // Não repetir o que já está no app
     const chave = (d, v, t) => `${d}|${Math.round(v * 100)}|${t.toLowerCase().slice(0, 12)}`;
     const ja = new Set([...state.gastos, ...state.rendas].map((g) => chave(g.data, g.valor, g.desc)));
@@ -2575,6 +2634,12 @@
       for (const i of sel) {
         const desc = (i.descricao || "").trim() || (i.tipo === "gasto" ? "Gasto" : i.tipo === "renda" ? "Entrada" : "Importado");
         const ext = i.ext ? { ext: i.ext } : {};
+        if (i.fixo) {
+          const k = indiceDaData(i.data), f = state.fixos.find((x) => x.id === i.fixo);
+          if (f && k >= 0 && !fixoPago(k, f.id)) { (state.fixosPagos[k] ||= {})[f.id] = { data: i.data, valor: i.valor }; if (i.conta) moverSaldo(i.conta, -i.valor); }
+          if (i.chave) state.importados.push(i.chave);
+          n++; continue;
+        }
         if (i.tipo === "gasto") { state.gastos.push({ id: uid(), data: i.data, desc, cat: catById(i.categoria).id, valor: i.valor, ...ext, ...(i.conta ? { contaId: i.conta } : {}) }); if (i.conta) moverSaldo(i.conta, -i.valor); }
         else if (i.tipo === "renda") { state.rendas.push({ id: uid(), data: i.data, desc, valor: i.valor, destino: "livre", origem: "outro", ...ext, ...(i.conta ? { contaId: i.conta } : {}) }); if (i.conta) moverSaldo(i.conta, i.valor); }
         else if (i.tipo === "guardado") {
